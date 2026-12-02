@@ -1491,7 +1491,22 @@ object Profiles {
      */
     val TAB_S11_ULTRA = TAB_S11.copy(id = ID_TAB_S11_ULTRA, label = "Galaxy Tab S11 Ultra", modelPrefix = "SM-X930", codename = "gts11uwifi")
 
-    /** X906BXXSBEZH3 reports the same 73-method installd ABI as the Snapdragon S22 on One UI 8.0. */
+    /** The Tab S8 Ultra's note: an OxygenOS 16 phone build in the tablet layout, never run on a Galaxy Tab. */
+    const val ID_NOTE_TAB_S8_ULTRA = "profile-tab-s8-ultra"
+    const val R_TAB_S8_ULTRA = "tab-s8-ultra"
+    private val TAB_S8_ULTRA_NOTE = Finding(
+        ID_NOTE_TAB_S8_ULTRA, Level.WARN, "First runs on a Galaxy Tab S8 Ultra",
+        "OxygenOS 16 has not run on a Galaxy Tab yet: it is a OnePlus phone build shown in the tablet layout. The screen, " +
+            "rotation, sound, S Pen or keyboard cover may not work; if the screen stays black, OneOS returns to One UI by " +
+            "itself. Share the session logs afterwards.",
+        R_TAB_S8_ULTRA,
+    )
+
+    /**
+     * Galaxy Tab S8 Ultra 5G (SM-X906B, gts8u, Snapdragon 8 Gen 1, One UI 8.0 X906BXXSBEZH3), from the OneOS Probe
+     * findings of 2026-12-02: reported to carry One UI 8.0's 73-method installd table ([InstalldExpected.SHA256_A16_ONEUI80],
+     * the Snapdragon S22's); root re-derives and checks the live table before every switch. OxygenOS 16 only, untested.
+     */
     val TAB_S8_ULTRA_5G = PhoneProfile(
         id = ID_TAB_S8_ULTRA_5G,
         label = "Galaxy Tab S8 Ultra 5G",
@@ -1500,6 +1515,7 @@ object Profiles {
         socModel = "SM8450",
         form = FormFactor.BAR,
         choices = listOf(OXYGEN16_CHOICE),
+        notes = listOf(TAB_S8_ULTRA_NOTE),
     )
 
     /** Galaxy Tabs use the tablet layout in session.env, including the Android 16 guest on the Tab S8 Ultra. */

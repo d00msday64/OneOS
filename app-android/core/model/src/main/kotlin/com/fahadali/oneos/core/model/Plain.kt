@@ -284,6 +284,12 @@ object Plain {
                     "Then share the session logs.",
                 FixAction.NONE,
             )
+            Profiles.ID_NOTE_TAB_S8_ULTRA -> m(
+                "First runs on a Galaxy Tab S8 Ultra",
+                "$system hasn't run on this tablet yet. If the screen stays black, One UI comes back by itself. " +
+                    "Then share the session logs.",
+                FixAction.NONE,
+            )
             Profiles.ID_NOTE_FOLD4_ISSUES -> m(
                 "Known issues on this phone",
                 "Camera does not work, cover screen brightness is fixed and dim, and the phone may warm up.",

@@ -4344,6 +4344,24 @@
           "tested": true
         }
       ]
+    },
+    {
+      "id": "tab-s8-ultra-5g",
+      "label": "Galaxy Tab S8 Ultra 5G",
+      "model": "SM-X906B",
+      "codename": "gts8u",
+      "chip": "SM8450",
+      "form": "bar",
+      "enabled": true,
+      "disabledReason": null,
+      "systems": [
+        {
+          "image": "oxygenos16-cph2745",
+          "label": "OxygenOS 16, OnePlus CPH2745 build",
+          "set": "oxygen16",
+          "tested": false
+        }
+      ]
     }
   ]
 }

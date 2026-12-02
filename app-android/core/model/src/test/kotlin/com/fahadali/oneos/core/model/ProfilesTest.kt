@@ -17,6 +17,8 @@ class ProfilesTest {
         assertNull(Profiles.resolve("SM-X906B", "gts8uwifi", "SM8450").profile)
         assertNull(Profiles.resolve("SM-X906B", "gts8u", "SM8550").profile)
         assertEquals(listOf(ImageChoice(Images.ID_OXYGEN16, PackageSets.ID_OXYGEN16, tested = false)), profile.choices)
+        assertEquals(listOf(Profiles.ID_NOTE_TAB_S8_ULTRA), profile.notes.map { it.id })
+        assertTrue(profile.enabled)
         assertEquals("tablet", SessionEnv.values(profile)["ONEOS_GUEST_FORM"])
         assertEquals(ApkSeries.S25, ApkSeries.of(profile.id))
         val tester = Profiles.withColorOsOnA16(Profiles.withOneUi95OnA16(listOf(profile)))

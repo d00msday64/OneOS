@@ -403,6 +403,7 @@ Downloads: each system's own link below (the SourceForge mirror, resumable); all
   - Galaxy M36 5G (SM-M366, s5e8835), not tested yet
   - Galaxy A15 5G (SM-A156, MT6835), not tested yet
   - Galaxy S22+ (Snapdragon) (SM-S906, SM8450), not tested yet
+  - Galaxy Tab S8 Ultra 5G (SM-X906B, SM8450), not tested yet
 
 ## ColorOS 17, OnePlus Pad 4 build
 
