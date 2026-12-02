@@ -258,6 +258,7 @@ profile_info() {
         tab-s9-fe) echo "SM-X510 gts9fewifi s5e8835 bar" ;;
         tab-s9-fe-5g) echo "SM-X516 gts9fe s5e8835 bar" ;;
         tab-s9-ultra) echo "SM-X910 gts9uwifi SM8550 bar" ;;
+        tab-s8-ultra-5g) echo "SM-X906B gts8u SM8450 bar" ;;
         tab-s11) echo "SM-X730 gts11wifi MT6991 bar" ;;
         tab-s11-ultra) echo "SM-X930 gts11uwifi MT6991 bar" ;;
         a07) echo "SM-A075 a07 MT6789 bar" ;;
@@ -811,6 +812,7 @@ profile_set() {
         "s26-fe hyperos-lhasa") echo hyper-f8u ;;
         "s26-fe hyperos-hongkong") echo hyper-hk ;;
         "s-8450 oxygenos16-cph2745") echo oxygen16 ;;
+        "tab-s8-ultra-5g oxygenos16-cph2745") echo oxygen16 ;;
         "s-plus-8450 oxygenos16-cph2745") echo oxygen16 ;;
         "m55s oxygenos16-cph2745") echo oxygen16 ;;
         "s-9945 nothingos5-metroid") echo nothing-f8u ;;

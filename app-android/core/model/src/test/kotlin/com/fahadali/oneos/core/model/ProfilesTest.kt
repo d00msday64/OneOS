@@ -9,6 +9,21 @@ import org.junit.Test
 
 class ProfilesTest {
     @Test
+    fun tabS8Ultra5gOffersOxygen16InTabletForm() {
+        val profile = Profiles.TAB_S8_ULTRA_5G
+        assertEquals(profile, Profiles.resolve("SM-X906B", "gts8u", "SM8450").profile)
+        assertNull(Profiles.resolve("SM-X900", "gts8uwifi", "SM8450").profile)
+        assertNull(Profiles.resolve("SM-X906N", "gts8u", "SM8450").profile)
+        assertNull(Profiles.resolve("SM-X906B", "gts8uwifi", "SM8450").profile)
+        assertNull(Profiles.resolve("SM-X906B", "gts8u", "SM8550").profile)
+        assertEquals(listOf(ImageChoice(Images.ID_OXYGEN16, PackageSets.ID_OXYGEN16, tested = false)), profile.choices)
+        assertEquals("tablet", SessionEnv.values(profile)["ONEOS_GUEST_FORM"])
+        assertEquals(ApkSeries.S25, ApkSeries.of(profile.id))
+        val tester = Profiles.withColorOsOnA16(Profiles.withOneUi95OnA16(listOf(profile)))
+        assertEquals(listOf(profile), tester)
+    }
+
+    @Test
     fun theFourBundlesResolveToTheirProfiles() {
         assertEquals(Profiles.F8U, Profiles.resolve(Bundles.F8U.facts).profile)
         assertEquals(Profiles.S_ULTRA_8850, Profiles.resolve(Bundles.S26U.facts).profile)
@@ -352,7 +367,7 @@ class ProfilesTest {
                 // 0.5.48: the Galaxy Tab S11 Ultra (owner).
                 Profiles.TAB_S11_ULTRA,
                 // 0.5.51: the au Galaxy S25 (SCG31).
-                Profiles.S_8750_JP,
+                Profiles.S_8750_JP, Profiles.TAB_S8_ULTRA_5G,
             ),
             Profiles.BUILT_IN,
         )
@@ -489,7 +504,9 @@ class ProfilesTest {
         // One UI 9.5 next to the tablet system on every Tab.
         assertEquals(Profiles.TAB_S11_ULTRA, Profiles.resolve("SM-X930", "gts11uwifi", "MT6991").profile)
         assertEquals(listOf(Profiles.TAB_S11.choices, Profiles.TAB_S11.notes), listOf(Profiles.TAB_S11_ULTRA.choices, Profiles.TAB_S11_ULTRA.notes))
-        for (t in Profiles.TABLETS) assertEquals(t.id, listOf(Images.ID_OXYGEN17_PAD, Images.ID_ONEUI95), t.choices.map { it.imageId })
+        for (t in Profiles.TABLETS - Profiles.TAB_S8_ULTRA_5G) {
+            assertEquals(t.id, listOf(Images.ID_OXYGEN17_PAD, Images.ID_ONEUI95), t.choices.map { it.imageId })
+        }
         // Owner (2026-11-25): the tablet system and One UI 9.5 only.
         assertEquals(
             listOf(

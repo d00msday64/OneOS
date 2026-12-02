@@ -128,6 +128,7 @@ object Profiles {
     const val ID_TAB_S9_FE = "tab-s9-fe"
     const val ID_TAB_S9_FE_5G = "tab-s9-fe-5g"
     const val ID_TAB_S9_ULTRA = "tab-s9-ultra"
+    const val ID_TAB_S8_ULTRA_5G = "tab-s8-ultra-5g"
     const val ID_TAB_S11 = "tab-s11"
     const val ID_TAB_S11_ULTRA = "tab-s11-ultra"
     const val ID_S_ULTRA_8550 = "s-ultra-8550"
@@ -1490,11 +1491,19 @@ object Profiles {
      */
     val TAB_S11_ULTRA = TAB_S11.copy(id = ID_TAB_S11_ULTRA, label = "Galaxy Tab S11 Ultra", modelPrefix = "SM-X930", codename = "gts11uwifi")
 
-    /**
-     * The Galaxy Tab profiles: the tablet system and, since 0.5.48 (owner), One UI 9.5 on every Tab (its own model kept,
-     * as on the Tab S9 FE); never the tester build's One UI 9.5 on One UI 8 set ([withOneUi95OnA16]).
-     */
-    val TABLETS: List<PhoneProfile> = listOf(TAB_S9, TAB_S10_FE, TAB_S10_FE_WIFI, TAB_S10_FE_PLUS_WIFI, TAB_S12_ULTRA, TAB_S9_FE_PLUS, TAB_S9_FE, TAB_S9_FE_5G, TAB_S9_ULTRA, TAB_S11, TAB_S11_ULTRA)
+    /** X906BXXSBEZH3 reports the same 73-method installd ABI as the Snapdragon S22 on One UI 8.0. */
+    val TAB_S8_ULTRA_5G = PhoneProfile(
+        id = ID_TAB_S8_ULTRA_5G,
+        label = "Galaxy Tab S8 Ultra 5G",
+        modelPrefix = "SM-X906B",
+        codename = "gts8u",
+        socModel = "SM8450",
+        form = FormFactor.BAR,
+        choices = listOf(OXYGEN16_CHOICE),
+    )
+
+    /** Galaxy Tabs use the tablet layout in session.env, including the Android 16 guest on the Tab S8 Ultra. */
+    val TABLETS: List<PhoneProfile> = listOf(TAB_S9, TAB_S10_FE, TAB_S10_FE_WIFI, TAB_S10_FE_PLUS_WIFI, TAB_S12_ULTRA, TAB_S9_FE_PLUS, TAB_S9_FE, TAB_S9_FE_5G, TAB_S9_ULTRA, TAB_S11, TAB_S11_ULTRA, TAB_S8_ULTRA_5G)
 
     /** Every profile with the choices of a normal build ([BUILT_IN] unless this is a tester build). */
     val STABLE: List<PhoneProfile> = listOf(
@@ -1505,7 +1514,7 @@ object Profiles {
         A06, A07_5G, A15, A24, A25, A33, A34, A53, E55, S_FE_9925, S_FE_8450, S_PLUS_9925, S_ULTRA_9925, S_ULTRA_8450,
         A55, S25_FE, S_8450, M55S, S_ULTRA_8450_JP, S_PLUS_9945, S_ULTRA_8550_JP, S_9925, A16_MTK, S_8550_JP, M35, M36, A15_5G, S_PLUS_8650,
         S26_FE, S_PLUS_8450, TAB_S9, TAB_S10_FE, TAB_S10_FE_WIFI, TAB_S10_FE_PLUS_WIFI, TAB_S12_ULTRA, TAB_S9_FE_PLUS, TAB_S9_FE, TAB_S9_FE_5G, TAB_S9_ULTRA, TAB_S11, TAB_S11_ULTRA,
-        S_8750_JP,
+        S_8750_JP, TAB_S8_ULTRA_5G,
     )
 
     /**
@@ -1519,7 +1528,7 @@ object Profiles {
      */
     fun withOneUi95OnA16(profiles: List<PhoneProfile>): List<PhoneProfile> = profiles.map { p ->
         when {
-            !p.enabled -> p
+            !p.enabled || p.id == ID_TAB_S8_ULTRA_5G -> p
             p.choices.all { it.imageId == Images.ID_OXYGEN17_PAD } -> p
             p.choices.any { it.imageId == Images.ID_ONEUI95 && it.packageSetId == PackageSets.ID_ONEUI95 } -> p.copy(choices = p.choices.map {
                 if (it.imageId == Images.ID_ONEUI95 && it.packageSetId == PackageSets.ID_ONEUI95) it.copy(packageSetId = PackageSets.ID_ONEUI95_A16) else it
