@@ -2864,6 +2864,18 @@ while true; do
                 fi
             fi
             $BB nsenter -t \$PID -m /system/bin/sh /data/oneos_genv.sh /system/bin/settings put system haptic_feedback_enabled 1
+            # Unofficial (2026-12-03, Tab S8 Ultra, ColorOS 17 Pad on One UI 8): with Wireless debugging on, the Android 17
+            # system_server's AdbDebuggingManager sends its \"W0\" status packet to One UI 8's adbd, which does not know it
+            # (\"adbd_auth: unhandled packet\"), drops the socket, and the manager reconnects: ~50 times a second, with a
+            # WIRELESS_DEBUG_STATUS broadcast each time (logd at 74% of a core, battery drain). Wireless debugging cannot
+            # work across these versions anyway, so it is turned off at each start. ONEOS_GUEST_KEEP_ADB_WIFI=1 keeps it.
+            if [ -f $STAGE/a17_on_a16 ] && [ \"\${ONEOS_GUEST_KEEP_ADB_WIFI:-0}\" != 1 ]; then
+                AW=\$($BB nsenter -t \$PID -m /system/bin/sh /data/oneos_genv.sh /system/bin/settings get global adb_wifi_enabled 2>/dev/null)
+                if [ \"\$AW\" = 1 ]; then
+                    $BB nsenter -t \$PID -m /system/bin/sh /data/oneos_genv.sh /system/bin/settings put global adb_wifi_enabled 0 2>/dev/null &&
+                        echo '[UI Activator] Wireless debugging off (Android 17 on One UI 8: its adbd rejects the status packet, a reconnect loop)'
+                fi
+            fi
             # 0.5.57: optical-sensor phones (oneos_udfps) without OPPO's dynamic_fps_switch feature in the stage's list (the A36)
             # take it too: High with no minimum scrolled at 120 and idled at 60 there live (12-02).
             if [ $GUEST_OPLUS = 1 ] && [ $GUEST_ORR_DYN = 1 ] && { grep -qF 'name=\"oplus.software.display.dynamic_fps_switch\"' $STAGE/oplus_features_config.xml 2>/dev/null || [ -s $STAGE/data/system/oneos_udfps ]; }; then

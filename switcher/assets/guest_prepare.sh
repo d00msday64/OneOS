@@ -490,7 +490,7 @@ fi
 # sets config.disable_cameraservice so the guest's CameraManager never connects to One UI's cameraserver).
 A17_ON_A16=0
 A16_CAMERA=0
-rm -f "$STAGE/a16_camera_on"
+rm -f "$STAGE/a16_camera_on" "$STAGE/a17_on_a16"
 # 0.5.51 (owner: ColorOS 17 for the S22s too): also another Android 17 image whose set brings the image's own
 # Android 17 modules for a One UI 8 phone (x9u-in-1105-a16: uprobestats_payload.img and the rest, the
 # connectivity library, One UI 8's camera codes). Other Android 17 images on Android 16 phones (OxygenOS 17 Pad
@@ -499,6 +499,8 @@ if [ "$(getprop ro.build.version.sdk)" = 36 ] &&
    { grep -q '^ro.build.version.oneui=' "$ROOTFS/system/build.prop" 2>/dev/null || [ -f "$STAGE/uprobestats_payload.img" ]; } &&
    [ "$(sed -n 's/^ro.build.version.sdk=//p' "$ROOTFS/system/build.prop" 2>/dev/null | tail -n 1)" = 37 ]; then
     A17_ON_A16=1
+    # Unofficial (2026-12-03): a marker for the UI activator (oneos_switch.sh: wireless debugging off).
+    : > "$STAGE/a17_on_a16"
     # 0.5.39: a set with framework_patched_oneui8.jar (patches/a16_camera.py: the same jar with One UI 8's
     # camera codes, switcher/patches/host_camera_oneui8.txt, read on the S22 Ultra) turns the camera on:
     # bound in place of framework_patched.jar, the image's Samsung Camera kept, config.disable_cameraservice
