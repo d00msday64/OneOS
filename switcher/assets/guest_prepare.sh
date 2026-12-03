@@ -3858,8 +3858,9 @@ PANO
             echo "ColorOS refresh-rate menu: left off (ONEOS_GUEST_REFRESH_MENU=${ONEOS_GUEST_REFRESH_MENU:-})"
         # An optical in-display sensor needs a steady rate (A36, test 10; oneos_switch.sh GUEST_ORR_DYN): no
         # variable-rate menu there, except on the Galaxy S24 FE it was tested on (pull request #355).
+        # Unofficial (2026-12-03): the Galaxy Tab S8 Ultra (SM-X906B, 60/120 Hz panel, optical sensor) too, on the owner's request.
         elif grep -q '<SEC_FLOATING_FEATURE_BIOAUTH_CONFIG_FINGERPRINT_FEATURES>[^<]*optical' /system/etc/floating_feature.xml 2>/dev/null &&
-             case "$(getprop ro.product.model)" in SM-S721*) false ;; *) true ;; esac; then
+             case "$(getprop ro.product.model)" in SM-S721*|SM-X906*) false ;; *) true ;; esac; then
             echo "ColorOS refresh-rate menu: left off (optical in-display fingerprint: the rate stays pinned)"
         elif grep -q "name=\"$RRF\"" "$FEAT" 2>/dev/null; then
             echo "ColorOS refresh-rate menu: already declared in $FEAT"
@@ -3900,7 +3901,22 @@ PANO
             if [ "${ONEOS_GUEST_COMPACT_WINDOW:-1}" = 1 ]; then
                 ADDED="$ADDED oplus.software.windowmode.compact"
             fi ;;
-        tablet) ADDED="$ADDED oplus.hardware.type.tablet" ;;
+        tablet) ADDED="$ADDED oplus.hardware.type.tablet"
+            # Unofficial (2026-12-03, Tab S8 Ultra, ColorOS 17 Pad, logs ca7d2259): Settings shows its two panes only
+            # with windowmode.compact (CompatWindowUtil: "isSplitSupported = true, isSupportCompact = false"). The Pad
+            # image declares it and its other tablet software features in my_product/etc/permissions/
+            # oplus.feature.android.xml, which is not read here (as for the Find N6 above). On a tablet, those software
+            # features the image itself declares are added (its hardware ones stay out). ONEOS_GUEST_COMPACT_WINDOW=0
+            # leaves windowmode.compact out; ONEOS_GUEST_TABLET_FEATURES=0 all of them.
+            if [ "${ONEOS_GUEST_TABLET_FEATURES:-1}" = 1 ]; then
+                for tf in oplus.software.windowmode.compact oplus.software.display.oplus_activity_embedding \
+                          oplus.software.display.google_extension_embedding oplus.software.display.google_extension_layout \
+                          oplus.software.scroll.animation_opt oplus.software.app_resolution_switch oplus.software.app_resolution_auto; do
+                    [ "$tf" = oplus.software.windowmode.compact ] && [ "${ONEOS_GUEST_COMPACT_WINDOW:-1}" != 1 ] && continue
+                    grep -q -s "name=\"$tf\"" "$ROOTFS"/my_product/etc/permissions/*.xml || continue
+                    case " $ADDED " in *" $tf "*) ;; *) grep -q "name=\"$tf\"" "$FEAT" 2>/dev/null || ADDED="$ADDED $tf" ;; esac
+                done
+            fi ;;
     esac
     if [ "${ONEOS_GUEST_5G:-1}" = 1 ]; then
         ADDED="$ADDED oplus.software.radio.support_5g"

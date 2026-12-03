@@ -868,7 +868,9 @@ BRIDGE=0
 case "${ONEOS_GUEST_BL_BRIDGE:-1}" in force) BLFORCE=1 ;; *) BLFORCE=0 ;; esac
 if [ $LEDBL = 1 ]; then [ "${ONEOS_GUEST_LED_BRIDGE:-1}" = 1 ] && BRIDGE=1
 elif [ "${ONEOS_GUEST_BL_BRIDGE:-1}" != 0 ] && [ -w "$BL/brightness" ]; then
-    if [ "$BL" = /sys/class/backlight/panel ] || [ -n "$BLCOVER" ]; then
+    # Unofficial (2026-12-03): the Galaxy Tab S8 Ultra (Snapdragon, panel0-backlight): OxygenOS 16's slider never
+    # reached the panel (the node is not "panel", so no bridge ran); the bridge decides take-over or watch itself.
+    if [ "$BL" = /sys/class/backlight/panel ] || [ -n "$BLCOVER" ] || [ "${ONEOS_PROFILE:-}" = tab-s8-ultra-5g ]; then
         case "$BLMAX" in ''|*[!0-9]*) ;; *) BRIDGE=1 ;; esac
     fi
 fi
@@ -876,6 +878,9 @@ fi
 # runs at 0.2 s; every other phone keeps the 1 s loop.
 BLFAST=0
 case "${ONEOS_PROFILE:-}:$(getprop ro.product.model)" in tab-s9-fe:*|tab-s9-fe-5g:*|*:SM-X51*) BLFAST=1 ;; esac
+# Unofficial (2026-12-03): the Galaxy Tab S8 Ultra's slider lagged ~1-1.5 s behind on the 1 s loop; 2 = a 0.3 s loop
+# (one round's dumpsys power + cmd display get-brightness took ~0.1 s there).
+case "${ONEOS_PROFILE:-}" in tab-s8-ultra-5g) BLFAST=2 ;; esac
 if [ $BRIDGE = 1 ]; then
     cat > /data/oneos_bl_bridge.sh <<'BLEOF'
 BL=$1; MAX=$2; ON=$3; LED=$4; BL2=$5; MAX2=$6; FAST=${7:-0}
@@ -968,6 +973,7 @@ case "$NORM2" in ''|*[!0-9]*) NORM2=$NORM ;; *) [ "$NORM2" -gt 255 ] && NORM2=25
 echo "$(date +%T) brightness bridge: inner $BL (max $MAX, slider $NORM, take $TAKE_BL); cover ${BL2:-none} (max ${MAX2:-?}, slider $NORM2); scale $SCALE ${lo:-?}..${nm:-?}..${hi:-?}; useSurfaceControl=${usc:-not read}, force_anyway=${force:-not read}"
 DPMS=""; SLP=1
 [ "$FAST" = 1 ] && { DPMS=/sys/class/drm/card0-DSI-1/dpms; SLP=0.2; }
+[ "$FAST" = 2 ] && SLP=0.3
 last=""; last2=""; pw=""; pdp=""; tick=5
 prev_folded=0
 if [ "$DUAL" = 1 ]; then

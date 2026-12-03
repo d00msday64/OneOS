@@ -890,6 +890,10 @@ a17_on_a16_set() { # <profile> <image>
     if [ "$ONEOS_A17_ON_A16" = 1 ] && [ "$2" = coloros17-findx9u-in-1105 ] && in_list "$1" "$COLOROS_A16_PROFILES"; then
         echo x9u-in-1105-a16; return 0
     fi
+    # Unofficial (2026-12-03): OxygenOS 17 for tablets on the Tab S8 Ultra held on One UI 8.
+    if [ "$ONEOS_A17_ON_A16" = 1 ] && [ "$2" = oxygenos17-opd2514 ] && [ "$1" = tab-s8-ultra-5g ]; then
+        echo oxygen17pad-a16; return 0
+    fi
     [ "$ONEOS_A17_ON_A16" = 1 ] && [ "$2" = oneui95-s948b ] && in_list "$1" "$A17_ON_A16_PROFILES" || return 1
     echo oneui95-a16
 }
@@ -949,6 +953,7 @@ set_files() {
         evox) echo "$SET_EVOX framework_patched_oneui95.jar libcamera_client_patched_oneui95.so" ;;
         oxygen16) echo "$SET_OXYGENOS" ;;
         oxygen17pad) echo "$SET_OXYGENPAD" ;;
+        oxygen17pad-a16) echo "$SET_OXYGENPAD conscrypt_payload.img profiling_payload.img os.statsd_payload.img media_payload.img media.swcodec_payload.img resolv_payload.img ipsec_payload.img uwb_payload.img devicelock_payload.img scheduling_payload.img neuralnetworks_payload.img tzdata_payload.img uprobestats_payload.img nfcservices_payload.img npumanager_payload.img telephonycore_payload.img webapp_payload.img tethering_connectivity_native_a17.so framework_patched_oneui8.jar" ;;
         originos) echo "$SET_ORIGINOS framework_patched_oneui95.jar libcamera_client_patched_oneui95.so" ;;
         *) return 1 ;;
     esac
@@ -977,6 +982,7 @@ set_image() {
         evox) echo evox17-garnet ;;
         oxygen16) echo oxygenos16-cph2745 ;;
         oxygen17pad) echo oxygenos17-opd2514 ;;
+        oxygen17pad-a16) echo oxygenos17-opd2514 ;;
         originos) echo originos7-pd2609ma ;;
         *) return 1 ;;
     esac
@@ -1228,7 +1234,11 @@ env_value() {
         # 0.5.44: Galaxy Tabs (profiles tab-*) run ColorOS as a tablet (oplus.hardware.type.tablet).
         ONEOS_GUEST_FORM) if [ "$2" = fold ]; then echo fold; else case "$3" in tab-*) echo tablet ;; *) echo phone ;; esac; fi ;;
         ONEOS_GUEST_FOLD) if [ "$2" = fold ]; then echo layout; else echo off; fi ;;
-        ONEOS_COVER_TSP|ONEOS_GUEST_FOLD_CONTINUE|ONEOS_GUEST_UNFOLD_PORTRAIT|ONEOS_GUEST_COMPACT_WINDOW|ONEOS_GUEST_WALLPAPER_GRID)
+        # Unofficial (2026-12-03): the Tab S8 Ultra on the Pad image needs windowmode.compact for Settings' two panes
+        # (guest_prepare.sh adds it only if the image declares it, as the OnePlus Pad 4's does).
+        ONEOS_GUEST_COMPACT_WINDOW)
+            if [ "$2" = fold ] || [ "$3" = tab-s8-ultra-5g ]; then echo 1; else echo 0; fi ;;
+        ONEOS_COVER_TSP|ONEOS_GUEST_FOLD_CONTINUE|ONEOS_GUEST_UNFOLD_PORTRAIT|ONEOS_GUEST_WALLPAPER_GRID)
             if [ "$2" = fold ]; then echo 1; else echo 0; fi ;;
         ONEOS_GUEST_HIDE_GMS) echo 0 ;;
         ONEOS_HEAT_CAP) echo 1 ;;
@@ -1290,6 +1300,8 @@ a17_on_a16() {
         oneui95-s948b) return 0 ;;
         # 0.5.51: ColorOS 17 on the S22s held on One UI 8 (a17_on_a16_set); its set reads the codes at runtime too.
         coloros17-findx9u-in-1105) in_list "${M_PROFILE:-${P_PROFILE:-}}" "$COLOROS_A16_PROFILES" ;;
+        # Unofficial (2026-12-03): OxygenOS 17 for tablets on the Tab S8 Ultra's One UI 8 (oxygen17pad-a16).
+        oxygenos17-opd2514) [ "${M_PROFILE:-${P_PROFILE:-}}" = tab-s8-ultra-5g ] ;;
         *) return 1 ;;
     esac
 }

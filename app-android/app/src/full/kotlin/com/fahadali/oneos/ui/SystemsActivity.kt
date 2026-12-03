@@ -479,7 +479,10 @@ class SystemsFragment : Fragment() {
         val hyper = image(com.fahadali.oneos.core.model.SystemFamily.HYPEROS, Images.HYPEROS_LHASA, except = Images.ID_HYPEROS_HONGKONG)
         val hyperGlobal = Images.HYPEROS_HONGKONG
         val nothing = image(com.fahadali.oneos.core.model.SystemFamily.NOTHING, Images.NOTHING_METROID)
-        val oxygen = image(com.fahadali.oneos.core.model.SystemFamily.OXYGENOS, Images.OXYGEN16)
+        // Unofficial (2026-12-03): a profile offering both OxygenOS 16 and the Pad 4 build (the Tab S8 Ultra's tester
+        // build) shows the Pad on a card of its own; the family's card keeps OxygenOS 16.
+        val padToo = available.any { it.id == Images.ID_OXYGEN16 } && available.any { it.id == Images.ID_OXYGEN17_PAD }
+        val oxygen = image(com.fahadali.oneos.core.model.SystemFamily.OXYGENOS, Images.OXYGEN16, except = Images.ID_OXYGEN17_PAD.takeIf { padToo })
         val origin = image(com.fahadali.oneos.core.model.SystemFamily.ORIGINOS, Images.ORIGINOS7)
         val lineage = image(com.fahadali.oneos.core.model.SystemFamily.LINEAGE, Images.LINEAGE24)
         val oneui = image(com.fahadali.oneos.core.model.SystemFamily.ONEUI, Images.ONEUI95)
@@ -491,6 +494,7 @@ class SystemsFragment : Fragment() {
             // 0.5.42: on the tablets this is ColorOS 17 (the Pad 4 build), with ColorOS's artwork.
             CatalogEntry(oxygen.name, oxygen, if (oxygen.id == Images.ID_OXYGEN17_PAD) R.drawable.os_coloros else R.drawable.os_oxygenos, true)
                 .takeIf { available.any { it.id == oxygen.id } },
+            CatalogEntry(Images.OXYGEN17_PAD.name, Images.OXYGEN17_PAD, R.drawable.os_coloros, true).takeIf { padToo },
             // OriginOS 7 (0.4.73, experimental) only on its phones (the Snapdragon S23 to S26 series, the Exynos S24 and S24+, and Z Fold7/8).
             CatalogEntry(origin.name, origin, R.drawable.os_originos, true).takeIf { available.any { it.id == origin.id } },
             // LineageOS 24 (0.5.06, experimental) only on the phones that offer it.
@@ -503,7 +507,9 @@ class SystemsFragment : Fragment() {
             CatalogEntry(oneui.name, oneui, R.drawable.os_oneui, true).takeIf { available.any { it.id == oneui.id } },
             CatalogEntry(infinity.name, infinity, R.drawable.os_infinity, available.any { it.id == infinity.id }),
             CatalogEntry(hyper.name, hyper, R.drawable.os_hyperos, available.any { it.id == hyper.id }),
-            CatalogEntry(color.name, color, R.drawable.os_coloros, available.any { it.id == color.id }),
+            // Unofficial (2026-12-03): with the ColorOS 17 Pad card shown, an unsupported ColorOS card (same artwork) is left out.
+            CatalogEntry(color.name, color, R.drawable.os_coloros, available.any { it.id == color.id })
+                .takeIf { !padToo || it.supported },
             CatalogEntry(nothing.name, nothing, R.drawable.os_nothing, available.any { it.id == nothing.id }),
             CatalogEntry(pixel.name, pixel, R.drawable.os_pixel, available.any { it.id == pixel.id }),
         )

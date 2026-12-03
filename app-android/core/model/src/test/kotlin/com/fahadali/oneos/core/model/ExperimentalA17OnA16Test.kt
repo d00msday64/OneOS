@@ -114,6 +114,12 @@ class ExperimentalA17OnA16Test {
         assertTrue(Experimental.a17OnA16Pair(36, image, true, PackageSets.ID_X9U_IN_1105_A16))
         assertFalse(Experimental.a17OnA16Pair(36, image, true, PackageSets.ID_X9U_IN_1105_SULTRA))
         assertFalse(Experimental.a17OnA16Pair(36, image, false, PackageSets.ID_X9U_IN_1105_A16))
+        // Unofficial (Tab S8 Ultra): OxygenOS 17 for tablets only with its One UI 8 set, and only in a tester build.
+        val pad = Images.OXYGEN17_PAD
+        assertTrue(Experimental.a17OnA16Pair(36, pad, true, PackageSets.ID_OXYGEN17_PAD_A16))
+        assertFalse(Experimental.a17OnA16Pair(36, pad, true, PackageSets.ID_OXYGEN17_PAD))
+        assertFalse(Experimental.a17OnA16Pair(36, pad, false, PackageSets.ID_OXYGEN17_PAD_A16))
+        assertFalse(Experimental.a17OnA16Pair(37, pad, true, PackageSets.ID_OXYGEN17_PAD_A16))
         for (t in listOf(a80, a85)) {
             val r = switch(s22Ultra, t, staged(p, Images.ID_FIND_X9U_IN_1105, PackageSets.ID_X9U_IN_1105_A16), true, cos)
             assertEquals(PackageSets.X9U_IN_1105_A16, r.set)

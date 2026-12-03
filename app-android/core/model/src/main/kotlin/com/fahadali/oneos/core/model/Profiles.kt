@@ -1557,6 +1557,9 @@ object Profiles {
     /** ColorOS 17 Find X9 Ultra IN on One UI 8 (0.5.51) with its One UI 8 set; untested. */
     private val X9U_IN_1105_A16_CHOICE = ImageChoice(Images.ID_FIND_X9U_IN_1105, PackageSets.ID_X9U_IN_1105_A16, tested = false)
 
+    /** Unofficial (2026-12-03): OxygenOS 17 for tablets on the Tab S8 Ultra's One UI 8 with [PackageSets.OXYGEN17_PAD_A16]; untested. */
+    private val OXYGEN17_PAD_A16_CHOICE = ImageChoice(Images.ID_OXYGEN17_PAD, PackageSets.ID_OXYGEN17_PAD_A16, tested = false)
+
     /** The S22s held on One UI 8 that get ColorOS 17 with its One UI 8 set (root's COLOROS_A16_PROFILES). */
     val COLOROS_A16_PROFILES: Set<String> = setOf(ID_S_9925, ID_S_8450, ID_S_PLUS_9925, ID_S_PLUS_8450, ID_S_ULTRA_9925, ID_S_ULTRA_8450, ID_S_ULTRA_8450_JP)
 
@@ -1566,6 +1569,8 @@ object Profiles {
      * that already lists that image keeps its own choice.
      */
     fun withColorOsOnA16(profiles: List<PhoneProfile>): List<PhoneProfile> = profiles.map { p ->
+        // Unofficial (2026-12-03): the Tab S8 Ultra on One UI 8 also offers OxygenOS 17 for tablets with its One UI 8 set.
+        if (p.enabled && p.id == ID_TAB_S8_ULTRA_5G && p.choices.none { it.packageSetId == PackageSets.ID_OXYGEN17_PAD_A16 }) return@map p.copy(choices = p.choices + OXYGEN17_PAD_A16_CHOICE)
         if (!p.enabled || p.id !in COLOROS_A16_PROFILES || p.choices.any { it.imageId == Images.ID_FIND_X9U_IN_1105 }) p
         else {
             val at = p.choices.indexOfFirst { it.imageId == Images.ID_ONEUI95 }.let { if (it < 0) p.choices.size else it + 1 }

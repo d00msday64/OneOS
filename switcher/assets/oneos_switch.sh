@@ -2607,7 +2607,8 @@ GUEST_ORR_DYN=1
 GUEST_RESTORE_HW_DEF=0
 case "$(getprop ro.product.model)" in SM-S721*) GUEST_RESTORE_HW_DEF=1 ;; esac
 if [ -s "$STAGE/data/system/oneos_udfps" ]; then
-    case "$(getprop ro.product.model)" in SM-S721*) ;; *) GUEST_ORR_DYN=0 ;; esac
+    # Unofficial (2026-12-03): the Galaxy Tab S8 Ultra (SM-X906B) keeps ColorOS's 60/120 Hz choice too (owner's request).
+    case "$(getprop ro.product.model)" in SM-S721*|SM-X906*) ;; *) GUEST_ORR_DYN=0 ;; esac
 fi
 # ONEOS_GUEST_POSTURE=live: the fold line's posture follows the guest's hinge
 # state instead of always flat.
@@ -3009,6 +3010,23 @@ while true; do
             if [ \"${ONEOS_GUEST_BOOTREG_ALARM:-0}\" != 1 ] &&
                $BB nsenter -t \$PID -m /system/bin/sh /data/oneos_genv.sh /system/bin/pm disable 'com.coloros.bootreg/com.coloros.bootreg.settings.activity.GuidePage\$AlarmReceiver' >/dev/null 2>&1; then
                 echo \"[UI Activator] ColorOS setup: its power-off alarm (GuidePage\\\$AlarmReceiver) disabled\"
+            fi
+            # Unofficial (2026-12-03, Tab S8 Ultra, ColorOS 17 Pad, logs 89cdaa43): bootreg's GuidePage window set
+            # STATUS_BAR_DISABLE_BACK (0x400000) and kept it after the setup ended, so the Back key stayed hidden. Once
+            # the setup is complete and bootreg is not in front but still holds a disable record, it is stopped (the
+            # record goes with its window). Every 20 s for 30 min. ONEOS_GUEST_BOOTREG_STOP=0 keeps it.
+            if [ \"${ONEOS_GUEST_BOOTREG_STOP:-1}\" = 1 ] &&
+               $BB nsenter -t \$PID -m /system/bin/sh /data/oneos_genv.sh /system/bin/pm path com.coloros.bootreg >/dev/null 2>&1; then
+                ( G=\"$BB nsenter -t \$PID -m /system/bin/sh /data/oneos_genv.sh\"; n=0
+                  while [ \$n -lt 90 ] && [ -d /proc/\$PID ]; do
+                      n=\$((n + 1)); sleep 20
+                      [ \"\$(timeout 10 \$G /system/bin/settings get secure user_setup_complete 2>/dev/null)\" = 1 ] || continue
+                      timeout 10 \$G /system/bin/dumpsys statusbar 2>/dev/null | grep -q 'com.coloros.bootreg' || continue
+                      timeout 10 \$G /system/bin/dumpsys activity activities 2>/dev/null | grep -m 1 'topResumedActivity' | grep -q 'com.coloros.bootreg' && continue
+                      timeout 10 \$G /system/bin/am force-stop com.coloros.bootreg 2>/dev/null &&
+                          echo \"[UI Activator] ColorOS setup done: com.coloros.bootreg stopped (its window kept the Back key disabled)\"
+                      break
+                  done ) &
             fi
             # 0.5.56 (owner, A36 Evolution X: why the Dolby Atmos app is crashing; hide it): Evolution X's own Dolby app
             # (org.lunaris.dolby) drives the Xiaomi phone's Dolby engine (effect type ec7178ec-...), which a Galaxy does not

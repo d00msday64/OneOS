@@ -97,6 +97,8 @@ val packageSets: Map<String, Pair<File, List<String>>> = linkedMapOf(
     "oneui95-a16" to (File(repoRoot, "out/overlays_oneui95_a16_r9") to listOf("tethering_payload.img")),
     // ColorOS 17 on the S22s held on One UI 8 (0.5.51): the X9U IN set for One UI 8. Tethering stays One UI's.
     "x9u-in-1105-a16" to (File(repoRoot, "out/overlays_x9u_in_1105_a16_r8") to listOf("tethering_payload.img", "OneOSWallpapersFoldGrid.apk")),
+    // Unofficial (2026-12-03): OxygenOS 17 for tablets on the Tab S8 Ultra's One UI 8 (PackageSets.OXYGEN17_PAD_A16).
+    "oxygen17pad-a16" to (File(repoRoot, "out/overlays_oxygen17pad_a16_r1") to listOf("tethering_payload.img", "OneOSWallpapersFoldGrid.apk", "OneOSFoldCutout.apk", "OneOSTabletQs.apk", "oneos-apex-requires.txt")),
     // PixelOS 17 (0.5.35): the POCO F7 build for the ARMv8.2 Galaxy A series.
     "pixelos" to (File(repoRoot, "out/overlays_pixelos_onyx_r9") to listOf("tethering_payload.img", "cellbroadcast_payload.img")),
     // Evolution X 12.4 (0.5.56): the Redmi Note 13 Pro 5G build for the Galaxy A36 (testing).
@@ -133,6 +135,9 @@ val packedSets: Set<String> = if (seriesId == null) {
     val sets = seriesSets[seriesId] ?: throw GradleException("oneos.series: '$seriesId' is not in packages/series.txt (${seriesSets.keys})")
     (sets - packageSets.keys).takeIf { it.isNotEmpty() }?.let { throw GradleException("packages/series.txt: $seriesId names unknown sets $it") }
     sets
+} + ((findProperty("oneos.extraSets") as String?)?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.toSet() ?: emptySet()).also { extra ->
+    // -Poneos.extraSets=<id>[,<id>]: a tester set (not in series.txt) carried by a series build too.
+    (extra - packageSets.keys).takeIf { it.isNotEmpty() }?.let { throw GradleException("oneos.extraSets: unknown sets $it") }
 }
 // Session scripts copied from switcher/assets at build time (plus the expected
 // installd table). oneos_tunnel.sh (the server tunnel) and 7zz are never shipped.
@@ -280,6 +285,10 @@ abstract class OneOsFilesTask : DefaultTask() {
     @get:Input
     abstract val packSets: Property<Boolean>
 
+    /** -Poneos.packLocal=true: a set file no remote source has (a locally built one) is packed; the rest stay remote. */
+    @get:Input
+    abstract val packLocal: Property<Boolean>
+
     /** sha256 -> its sources, comma-separated: gh:<tag> and Drive file ids (packages/remote.txt). */
     @get:Input
     abstract val remoteIds: MapProperty<String, String>
@@ -347,6 +356,7 @@ abstract class OneOsFilesTask : DefaultTask() {
         fun putSet(src: File, sum: String, problems: MutableList<String>) {
             if (pack) { put(src, sum); return }
             val id = ids[sum]
+            if (id == null && packLocal.get()) { put(src, sum); return }
             if (id == null) { problems += "${src.name} ($sum) is not on Drive: run scripts/release-files.py"; return }
             sizes[sum] = src.length()
             remote[sum] = id
@@ -438,6 +448,7 @@ val oneosFiles = tasks.register<OneOsFilesTask>("oneosFiles") {
     scripts.set(sessionScripts.mapValues { it.value.path })
     notShipped.set(switcherNotShipped)
     packSets.set(packSetsInApk)
+    packLocal.set((findProperty("oneos.packLocal") as String?)?.trim() == "true")
     remoteIds.set(setRemoteIds)
     packages.set(packagesDir)
     outputDir.set(layout.buildDirectory.dir("generated/oneos/assets"))

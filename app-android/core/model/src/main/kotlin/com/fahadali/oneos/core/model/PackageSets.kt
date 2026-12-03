@@ -181,6 +181,8 @@ object PackageSets {
     const val ID_ONEUI95_F8 = "oneui95-f8"
     const val ID_ONEUI95_A16 = "oneui95-a16"
     const val ID_OXYGEN17_PAD = "oxygen17pad"
+    /** Unofficial (Tab S8 Ultra SM-X906B test, 2026-12-03): [OXYGEN17_PAD_A16]. */
+    const val ID_OXYGEN17_PAD_A16 = "oxygen17pad-a16"
     const val ID_PIXELOS = "pixelos"
     const val ID_EVOX = "evox"
 
@@ -1056,7 +1058,7 @@ object PackageSets {
      * too, against the One UI 9 rule (its BPF maps are One UI's loader's), as the experiment.
      */
     /** Sets only a tester build's profiles offer (no APK series packs them; a tester build packs every set). */
-    val TESTER_ONLY: Set<String> = setOf(ID_ONEUI95_A16, ID_X9U_IN_1105_A16)
+    val TESTER_ONLY: Set<String> = setOf(ID_ONEUI95_A16, ID_X9U_IN_1105_A16, ID_OXYGEN17_PAD_A16)
 
     val ONEUI95_A16 = ONEUI95.copy(
         id = ID_ONEUI95_A16,
@@ -1099,6 +1101,25 @@ object PackageSets {
             // flags ColorOS turns on; One UI 8 has neither module; abhera on coloros22test3: zygote still died).
             X9U_A16_OWN_PAYLOADS.map { PackageFile("${it}_payload.img", FileRole.APEX_PAYLOAD) },
         approxBytes = X9U_A16_APPROX_BYTES,
+    )
+
+    /**
+     * Unofficial (Galaxy Tab S8 Ultra SM-X906B on One UI 8.0, 2026-12-03, testers only): OxygenOS 17 for tablets
+     * ([Images.OXYGEN17_PAD], the same Android 17 build CP2A.260605.016 as the Find X9 Ultra IN image) on One UI 8, as
+     * [X9U_IN_1105_A16] does for the S22s: [OXYGEN17_PAD]'s files with its services, framework and telephony-common also
+     * patched by a16_connectivity_compat.py (ONEOS_A16CC_ABSENT_OK=1), services also by a16_call_listener_stub.py (the
+     * stub in a new classes5.dex: the Pad's SystemServer dex is full) and a16_bootphase_connectivity.py; [X9U_IN_1105_A16]'s
+     * [A16_EXTRA_PAYLOADS] and nfcservices (the Google ones byte-identical to the Pad image's) and [A17_CONNECTIVITY_NATIVE] (identical too);
+     * the Pad image's own npumanager, telephonycore and webapp payloads. framework_patched_oneui8.jar (a16_camera.py; the tablet's camera
+     * table is identical to host_camera_oneui8.txt): camera on, so ColorOS's camera manager stops retrying a disabled camera service.
+     */
+    val OXYGEN17_PAD_A16 = OXYGEN17_PAD.copy(
+        id = ID_OXYGEN17_PAD_A16,
+        sourceDir = "out/overlays_oxygen17pad_a16_r1",
+        files = OXYGEN17_PAD.files +
+            (A16_EXTRA_PAYLOADS + X9U_A16_OWN_PAYLOADS).map { PackageFile("${it}_payload.img", FileRole.APEX_PAYLOAD) } +
+            PackageFile(A17_CONNECTIVITY_NATIVE, FileRole.GUEST_FIX) + PackageFile("framework_patched_oneui8.jar", FileRole.GUARD_JAR),
+        approxBytes = 592_899_017L,
     )
 
     /**
@@ -1162,7 +1183,7 @@ object PackageSets {
         approxBytes = 712_118_701L + 50_186_082L,
     )
 
-    val ALL: List<PackageSet> = listOf(N6_GLOBAL_F8, N6_F8U, X9U_IN_1105_SULTRA, PIXEL_F8U, PIXEL_SULTRA, PIXEL_F8, PIXEL9_SULTRA, INFINITYX, HYPER_F8U, HYPER_HK, NOTHING_F8U, NOTHING_A, OXYGEN16, OXYGEN17_PAD, ORIGINOS, LINEAGE, ONEUI95, ONEUI95_F8, ONEUI95_A16, X9U_IN_1105_A16, PIXELOS, EVOX)
+    val ALL: List<PackageSet> = listOf(N6_GLOBAL_F8, N6_F8U, X9U_IN_1105_SULTRA, PIXEL_F8U, PIXEL_SULTRA, PIXEL_F8, PIXEL9_SULTRA, INFINITYX, HYPER_F8U, HYPER_HK, NOTHING_F8U, NOTHING_A, OXYGEN16, OXYGEN17_PAD, ORIGINOS, LINEAGE, ONEUI95, ONEUI95_F8, ONEUI95_A16, X9U_IN_1105_A16, OXYGEN17_PAD_A16, PIXELOS, EVOX)
 
     fun byId(id: String, sets: List<PackageSet> = ALL): PackageSet? = sets.firstOrNull { it.id == id }
 }
