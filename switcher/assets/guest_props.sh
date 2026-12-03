@@ -649,6 +649,25 @@ add)
                 fi ;;
         esac
     fi
+    # Unofficial (2026-12-04, Tab S8 Ultra, ColorOS 17 Pad on One UI 8): OPPO's launcher uses its new tablet layout
+    # (drawer categories, TabletDrawerNewLayoutConfig) only on a tablet that launched with Android 16
+    # (FeatureOption.isOS16NewTablet: ro.product.first_api_level >= 36). The Tab S8 Ultra reports One UI's 31, so the
+    # drawer fell back to a narrow layout whose category boxes (243 px) cut off their icons (spaced for ~574 px). The
+    # Pad 4's own value for the session, through the override list (remove puts One UI's back before its
+    # system_server reads it). ONEOS_GUEST_FIRST_API=0 leaves One UI's value.
+    if [ "$GUEST_OPLUS" = 1 ] && [ "${ONEOS_GUEST_FORM:-fold}" = tablet ] && [ "${ONEOS_PROFILE:-}" = tab-s8-ultra-5g ] &&
+       [ "${ONEOS_GUEST_FIRST_API:-1}" = 1 ] && grep -q '"image": "oxygenos17-opd2514"' "$STAGE/.oneos_stage" 2>/dev/null; then
+        FA=ro.product.first_api_level
+        fav=$(getprop "$FA")
+        case "$fav" in
+            ''|*[!0-9]*) echo "guest_props: $FA left alone (One UI's value '$fav')" ;;
+            *)
+                if [ "$fav" -lt 36 ] && grep -qxF "$FA" "$HOST" && "$RP" -n "$FA" 36; then
+                    echo "$FA=$fav" >> "$OVR"
+                    echo "guest_props: $FA=36 for this session (One UI's $fav; ColorOS's new tablet drawer layout)"
+                fi ;;
+        esac
+    fi
     # ColorOS's records of its last boot's kind, when One UI's own property store holds one
     # (owner's Fold, 11-10: persist.sys.oplus.my_carrier.data_utc_backup with a date of August,
     # written there by a session from before the store was kept apart (0.4.81); every One UI
