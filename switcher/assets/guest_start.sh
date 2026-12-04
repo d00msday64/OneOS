@@ -2799,6 +2799,44 @@ APPFEAT
     chmod 755 /data/oneos_appfeatures.sh
     /system/bin/sh /data/oneos_appfeatures.sh </dev/null >/dev/null 2>&1 &
 fi
+# Unofficial (2026-12-04, Tab S8 Ultra): the panel's own refresh rate after the screen comes on. Samsung's panel
+# driver keeps its VRR target at 60 Hz when the screen comes back while the display mode is 120 Hz (kernel:
+# "__ss_vrr : error: VRR: unmatched RR mode (120hzHS / 60hzHS)", then /sys/class/lcd/panel/vrr "60 1" with
+# SurfaceFlinger at 120 Hz): ColorOS felt like 60 Hz until the user chose 60 Hz and 120 Hz again in Settings, which
+# sends a new mode. This does the same, 2 s after a screen_toggled 1 (the events log; logcat waits without CPU), only
+# when the panel says 60 while peak_refresh_rate asks for more than 60, and puts the user's value back.
+# ONEOS_GUEST_VRR_KICK=0 leaves it out. Log: /data/oneos_vrr_kick.log.
+if [ "${ONEOS_PROFILE:-}" = tab-s8-ultra-5g ] && [ "${ONEOS_GUEST_VRR_KICK:-1}" = 1 ] && [ -r /sys/class/lcd/panel/vrr ]; then
+    cat > /data/oneos_vrr_kick.sh <<'VRRKICK'
+#!/system/bin/sh
+V=/sys/class/lcd/panel/vrr
+LOG=/data/oneos_vrr_kick.log
+log() { echo "$(date +%T) $*" >> $LOG; }
+j=0
+while [ "$(getprop sys.boot_completed)" != 1 ] && [ $j -lt 600 ]; do sleep 2; j=$((j + 2)); done
+kick() {
+    sleep 2
+    hz=$(cut -d' ' -f1 $V 2>/dev/null)
+    [ "$hz" = 60 ] || return 0
+    peak=$(settings get system peak_refresh_rate 2>/dev/null)
+    case "$peak" in ''|null) return 0 ;; esac
+    p=${peak%%.*}
+    case "$p" in ''|*[!0-9]*) return 0 ;; esac
+    [ "$p" -gt 60 ] || return 0
+    settings put system peak_refresh_rate 60.0
+    sleep 1
+    settings put system peak_refresh_rate "$peak"
+    sleep 1
+    log "$1: panel at 60 Hz with peak_refresh_rate $peak; mode sent again, panel now $(cut -d' ' -f1 $V 2>/dev/null) Hz"
+}
+kick "boot"
+logcat -b events -T 1 -v brief -s screen_toggled 2>/dev/null | while IFS= read -r l; do
+    case "$l" in *screen_toggled*': 1') kick "screen on" ;; esac
+done
+VRRKICK
+    chmod 755 /data/oneos_vrr_kick.sh
+    /system/bin/sh /data/oneos_vrr_kick.sh </dev/null >/dev/null 2>&1 &
+fi
 # ColorOS Charging Settings bridge (Reverse Wireless PowerShare + Bypass Charging + Wireless Quiet Charging):
 # - guest_prepare.sh declares oplus.power.onwirelesscharger.support and oplus.power.wirelesschgwhenwired.support;
 # - this daemon registers AppFeatureProvider flags on boot (com.oplus.fullscene_plc_charge.support,
