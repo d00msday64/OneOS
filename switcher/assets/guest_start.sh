@@ -2670,8 +2670,8 @@ fi
 # and livealert_effect_light.enable as off and sent enableLight=0 to every live-update card (no glass edge on the
 # live bar, notification cards and lock screen; Quick Settings has its own switch), and the wallpapers, launcher
 # and others missed theirs (com.oplus.wallpapers.os_version_type FULL_WEIGHT among them). This adds the image's
-# my_product, my_region and my_stock entries the provider does not hold yet (the provider keeps them, so a later
-# start adds nothing): simple values only (no nested lists), never over an entry already there (OneOS's charging
+# my_product, my_region and my_stock entries the provider does not hold yet (it does not keep them over a ColorOS
+# restart, so this runs at every start; until it is done the glow and wallpapers are missing): simple values only (no nested lists), never over an entry already there (OneOS's charging
 # ones), and not com.android.settings.disable_multi_user_low_mem (my_product and my_stock disagree). After a first
 # import, SystemUI and the launcher start again to read them. ONEOS_GUEST_APP_FEATURES=0 leaves the provider alone.
 # Log: /data/oneos_appfeatures.log.
@@ -2689,33 +2689,42 @@ while [ $j -lt 180 ]; do
 done
 [ $j -lt 180 ] || { log "provider not up after 180 s, nothing imported"; exit 0; }
 HAVE=/data/oneos_appfeatures.have
-timeout 30 content query --uri $U --projection featurename 2>/dev/null | sed -n 's/.*featurename=\([^,]*\),*.*/\1/p' > $HAVE
-added=0; failed=0; ui=0
+timeout 90 content query --uri $U --projection featurename 2>/dev/null | sed -n 's/.*featurename=\([^,]*\),*.*/\1/p' > $HAVE
+# One entry at a time takes about 1 s each (a content tool start), about 4 min for all: SystemUI, launcher,
+# wallpaper and look entries go first, then the rest, 6 at a time.
+: > /data/oneos_appfeatures.todo
 for f in /my_product/etc/extension/com.oplus.app-features.xml /my_region/etc/extension/com.oplus.app-features.xml \
          /my_stock/etc/extension/com.oplus.app-features.xml; do
-    [ -f "$f" ] || continue
-    grep -o '<app_feature [^>]*/>' "$f" > /data/oneos_appfeatures.tmp
-    while IFS= read -r l; do
-        n=$(printf '%s\n' "$l" | sed -n 's/.*name="\([^"]*\)".*/\1/p')
-        [ -n "$n" ] || continue
-        case "$n" in com.android.settings.disable_multi_user_low_mem) continue ;; esac
-        grep -qxF "$n" $HAVE && continue
-        a=$(printf '%s\n' "$l" | sed -n 's/.*args="\([^"]*\)".*/\1/p' | sed 's/&quot;/"/g; s/&lt;/</g; s/&gt;/>/g; s/&apos;/'"'"'/g; s/&amp;/\&/g')
-        if [ -n "$a" ]; then
-            esc=$(printf '%s' "$a" | sed 's/:/\\:/g')
-            timeout 5 content insert --uri $U --bind "featurename:s:$n" --bind "parameters:s:$esc" >/dev/null 2>&1
-        else
-            timeout 5 content insert --uri $U --bind "featurename:s:$n" >/dev/null 2>&1
-        fi
-        if [ $? = 0 ]; then
-            echo "$n" >> $HAVE; added=$((added + 1))
-            case "$n" in *systemui*|*launcher*|*wallpapers*|*keyguard*|*uxdesign*) ui=1 ;; esac
-        else
-            failed=$((failed + 1)); log "could not add $n"
-        fi
-    done < /data/oneos_appfeatures.tmp
+    [ -f "$f" ] && grep -o '<app_feature [^>]*/>' "$f" >> /data/oneos_appfeatures.todo
 done
-rm -f /data/oneos_appfeatures.tmp
+{ grep -E 'name="[^"]*(systemui|launcher|wallpapers|keyguard|uxdesign|aod)' /data/oneos_appfeatures.todo
+  grep -vE 'name="[^"]*(systemui|launcher|wallpapers|keyguard|uxdesign|aod)' /data/oneos_appfeatures.todo; } > /data/oneos_appfeatures.tmp
+RES=/data/oneos_appfeatures.res; : > $RES
+add_one() {
+    n=$1; a=$2
+    if [ -n "$a" ]; then
+        esc=$(printf '%s' "$a" | sed 's/:/\\:/g')
+        timeout 10 content insert --uri $U --bind "featurename:s:$n" --bind "parameters:s:$esc" >/dev/null 2>&1
+    else
+        timeout 10 content insert --uri $U --bind "featurename:s:$n" >/dev/null 2>&1
+    fi && echo "ok $n" >> $RES || echo "fail $n" >> $RES
+}
+k=0
+while IFS= read -r l; do
+    n=$(printf '%s\n' "$l" | sed -n 's/.*name="\([^"]*\)".*/\1/p')
+    [ -n "$n" ] || continue
+    case "$n" in com.android.settings.disable_multi_user_low_mem) continue ;; esac
+    grep -qxF "$n" $HAVE && continue
+    echo "$n" >> $HAVE
+    a=$(printf '%s\n' "$l" | sed -n 's/.*args="\([^"]*\)".*/\1/p' | sed 's/&quot;/"/g; s/&lt;/</g; s/&gt;/>/g; s/&apos;/'"'"'/g; s/&amp;/\&/g')
+    add_one "$n" "$a" &
+    k=$((k + 1)); [ $((k % 6)) = 0 ] && wait
+done < /data/oneos_appfeatures.tmp
+wait
+rm -f /data/oneos_appfeatures.tmp /data/oneos_appfeatures.todo
+added=$(grep -c '^ok ' $RES); failed=$(grep -c '^fail ' $RES)
+grep '^fail ' $RES | while read -r _ n; do log "could not add $n"; done
+ui=0; grep -qE '^ok .*(systemui|launcher|wallpapers|keyguard|uxdesign|aod)' $RES && ui=1
 log "image app features: $added added, $failed failed, $(wc -l < $HAVE) in the provider"
 if [ $ui = 1 ]; then
     timeout 5 am force-stop com.oplus.wallpapers >/dev/null 2>&1
