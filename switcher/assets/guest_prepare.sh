@@ -93,6 +93,7 @@ for need in services_patched.jar $(awk '$2 == "oplus-services_patched.jar" || $2
                                         $2 == "libcamera_client_patched.so" || $2 == "libcameracompatbilityinfo_patched.so" ||
                                         $2 == "framework_patched_oneui95.jar" || $2 == "libcamera_client_patched_oneui95.so" ||
                                         $2 == "framework_patched_oneui8.jar" || $2 == "framework_patched_oneui85.jar" ||
+                                        $2 == "service-bluetooth_patched.jar" ||
                                         $2 == "libsurfaceflinger_patched.so" || $2 == "telephony-common_patched.jar" ||
                                         $2 == "vivo-services_patched.jar" || $2 == "vivo-telephony-common-platform-ex_patched.jar" ||
                                         $2 == "oplus-framework_patched.jar" { print $2 }' "$STAGE/guards.txt"); do
@@ -521,6 +522,14 @@ if [ "$(getprop ro.build.version.sdk)" = 36 ] &&
     else
         echo "Experimental One UI 9.5 on One UI 8 (SDK 36, One UI $A16_OUI): camera off (no $A16_JAR in this set)"
     fi
+fi
+# Nothing OS 5 on One UI 8 (pull request #416 by ItsJustJoshDev, set nothing-a-a16, the Galaxy S22 series): the
+# Asteroids image (Nothing's nt-telephony-common.jar) in an A17_ON_A16 session. Its own steps below run only then.
+NT_A16=0
+if [ "$A17_ON_A16" = 1 ] && { [ -f "$ROOTFS/system_ext/framework/nt-telephony-common.jar" ] ||
+       [ -f "$ROOTFS/system/system_ext/framework/nt-telephony-common.jar" ]; }; then
+    NT_A16=1
+    echo "Nothing OS 5 on One UI 8 (SDK 36): Samsung IMS without overlayfs, read-only ims-ext-common and qti-telephony-utils"
 fi
 # The boot splash (OneOSBootStatus) runs on One UI 8's runtime while the session's SDK prop says 37: it
 # draws the icon only when this marker is there (oneui8test13; its font map load aborts on Android 16).
@@ -1888,6 +1897,9 @@ if { [ -d /system_ext/apex ] && [ -d "$GUEST_SYSTEM_EXT" ]; } || [ $INJ = 1 ] ||
                         echo "Samsung IMS in the guest: off (bind-mount onto the read-only $GUEST_SYSTEM_EXT failed)"
                     fi
                 fi
+            elif [ $SEC_IMS = 1 ] && [ $NT_A16 = 1 ]; then
+                # Nothing OS 5 on One UI 8 (pull request #416): bound copies without overlayfs below instead.
+                echo "Samsung IMS in the guest: overlay on $GUEST_SYSTEM_EXT refused (bound copies without overlayfs next)"
             elif [ $SEC_IMS = 1 ]; then
                 SEC_IMS=0; rm -f "$STAGE/data/oneos_sec_ims"
                 echo "Samsung IMS in the guest: off (overlay on $GUEST_SYSTEM_EXT refused)"
@@ -1954,6 +1966,36 @@ if { [ -d /system_ext/apex ] && [ -d "$GUEST_SYSTEM_EXT" ]; } || [ $INJ = 1 ] ||
                     fi
                     [ $utok = 1 ] && echo "OneOS app: user-type entry bound into system_ext/etc/sysconfig (no overlayfs)" ||
                         echo "!!! OneOS app: could not bind its user-type entry; One UI's package manager may leave it out"
+                fi
+                # Nothing OS 5 on One UI 8 (pull request #416, ItsJustJoshDev, tested on the S22 S901E): Samsung IMS's
+                # mount points the same way, each in a bound copy of its folder (only names the image lacks), then
+                # sec_ims_bind. Every other system keeps IMS off on these kernels, as before.
+                if [ $NT_A16 = 1 ] && [ $SEC_IMS = 1 ] && [ $SECIMS_BOUND = 0 ]; then
+                    secims_farm_ok=1
+                    if [ ! -e "$GUEST_SYSTEM_EXT/priv-app/OneOSSecIms" ]; then
+                        farm_dir "$GUEST_SYSTEM_EXT/priv-app" "$STAGE/sysext_secims_privapp_farm" OneOSSecIms/ || secims_farm_ok=0
+                    fi
+                    for d in framework lib64 etc etc/permissions; do
+                        [ $secims_farm_ok = 1 ] && [ -d "$SECIMS/$d" ] || continue
+                        [ -d "$GUEST_SYSTEM_EXT/$d" ] || continue
+                        pts=""
+                        for f in "$SECIMS/$d"/*; do
+                            [ -f "$f" ] || continue
+                            bn=${f##*/}
+                            [ -e "$GUEST_SYSTEM_EXT/$d/$bn" ] || pts="$pts $bn"
+                        done
+                        if [ -n "$pts" ]; then
+                            dn=$(echo "$d" | tr '/' '_')
+                            # shellcheck disable=SC2086
+                            farm_dir "$GUEST_SYSTEM_EXT/$d" "$STAGE/sysext_secims_${dn}_farm" $pts || { secims_farm_ok=0; break; }
+                        fi
+                    done
+                    if [ $secims_farm_ok = 1 ] && sec_ims_bind; then
+                        SECIMS_BOUND=1
+                    else
+                        SEC_IMS=0; rm -f "$STAGE/data/oneos_sec_ims"
+                        echo "Samsung IMS in the guest: off (system_ext without overlayfs: its bound copies failed)"
+                    fi
                 fi
                 # 0.5.51: Samsung Camera's system_ext entries (priv-app/SamsungCamera, its jars and permission
                 # files) the same way, from a layer of their own: only the camera's mount points, nothing else of
@@ -3534,7 +3576,8 @@ if [ "${ONEOS_GUEST_IMS_EXT_BACKOFF:-1}" = 1 ] && [ -f "$STAGE/ims-ext-common_pa
     $BB umount -l "$IMSRO" 2>/dev/null || true
     SRC="$STAGE/ims-ext-common_patched.jar"
     # HyperOS only for now: the systems that ran fine with it read-write keep that (untested otherwise).
-    if { [ -e "$GUEST_SYSTEM_EXT/framework/miui-services.jar" ] || [ -e "$ROOTFS/system/system_ext/framework/miui-services.jar" ]; } &&
+    # Nothing OS 5 on One UI 8 too (pull request #416): qti-telephony-utils_patched.jar below is read-only as well.
+    if { [ -e "$GUEST_SYSTEM_EXT/framework/miui-services.jar" ] || [ -e "$ROOTFS/system/system_ext/framework/miui-services.jar" ] || [ $NT_A16 = 1 ]; } &&
        $BB mount -t tmpfs -o size=8m,mode=755 tmpfs "$IMSRO" &&
        cp "$STAGE/ims-ext-common_patched.jar" "$IMSRO/ims-ext-common.jar" && chmod 644 "$IMSRO/ims-ext-common.jar" &&
        { $BB chcon u:object_r:system_file:s0 "$IMSRO/ims-ext-common.jar" 2>/dev/null || true; } &&
@@ -3545,6 +3588,28 @@ if [ "${ONEOS_GUEST_IMS_EXT_BACKOFF:-1}" = 1 ] && [ -f "$STAGE/ims-ext-common_pa
     fi
     $BB mount --bind "$SRC" "$GUEST_PRODUCT/framework/ims-ext-common.jar"
     echo "Bound ims-ext-common_patched.jar -> $GUEST_PRODUCT/framework/ims-ext-common.jar ($([ "$SRC" = "$STAGE/ims-ext-common_patched.jar" ] && echo read-write || echo read-only))"
+fi
+
+# Nothing OS 5 on One UI 8 (pull request #416, ItsJustJoshDev): qti-telephony-utils.jar with ims-ext-common_patched.jar's
+# dex as classes2.dex (set nothing-a-a16's qti-telephony-utils_patched.jar), so TelephonyComponentFactory's class loader
+# sees org.codeaurora.ims.QtiImsExtListenerBaseImpl without ims-ext-common.jar on the boot class path. Bound from a
+# read-only tmpfs: telephony loads these jars only from read-only file systems (see ims-ext-common above).
+# ONEOS_GUEST_QTI_UTILS=0 keeps the image's own jar.
+if [ $NT_A16 = 1 ] && [ "${ONEOS_GUEST_QTI_UTILS:-1}" = 1 ] && [ -f "$STAGE/qti-telephony-utils_patched.jar" ] \
+   && [ -f "$GUEST_SYSTEM_EXT/framework/qti-telephony-utils.jar" ]; then
+    QTIRO="$STAGE/qti_utils_ro"
+    mkdir -p "$QTIRO"
+    $BB umount -l "$GUEST_SYSTEM_EXT/framework/qti-telephony-utils.jar" 2>/dev/null || true
+    $BB umount -l "$QTIRO" 2>/dev/null || true
+    if $BB mount -t tmpfs -o size=2m,mode=755 tmpfs "$QTIRO" &&
+       cp "$STAGE/qti-telephony-utils_patched.jar" "$QTIRO/qti-telephony-utils.jar" && chmod 644 "$QTIRO/qti-telephony-utils.jar" &&
+       { $BB chcon u:object_r:system_file:s0 "$QTIRO/qti-telephony-utils.jar" 2>/dev/null || true; } &&
+       $BB mount -o remount,ro "$QTIRO" &&
+       $BB mount --bind "$QTIRO/qti-telephony-utils.jar" "$GUEST_SYSTEM_EXT/framework/qti-telephony-utils.jar"; then
+        echo "Bound qti-telephony-utils_patched.jar -> $GUEST_SYSTEM_EXT/framework/qti-telephony-utils.jar (read-only)"
+    else
+        echo "!!! qti-telephony-utils_patched.jar: no read-only copy; the image's own jar stays"
+    fi
 fi
 
 # nt-telephony-common.jar with extphonelib's dex alongside it as classes2.dex
@@ -8367,6 +8432,33 @@ if [ -f "$STAGE/libbluetooth_jni_patched.so" ]; then
             echo "Bound libbluetooth_jni_patched.so -> $BJ (no MediaTek controller features)"
     done
 fi
+# service-bluetooth_patched.jar (One UI 9.5 One UI 8 set r11, patches/oneui_sehbt_nowait.py): BluetoothManagerService
+# asks for Samsung's ISehBluetooth HAL with checkService instead of waitForService. On a phone without that HAL
+# (Galaxy A06 on One UI 8, board R1545) the wait never returned, every Bluetooth binder call blocked behind it and
+# the watchdog killed system_server 12 minutes in. Bound only when the host has no such service and the guest's
+# jar is the one the patch was made from. ONEOS_GUEST_SEHBT_NOWAIT=0: off.
+SBT_ORIG=f14691d1655cd4a2641e41d16ee3b905982c2c3e73e1433b5c8efe97340537b4
+if [ -f "$STAGE/service-bluetooth_patched.jar" ] && [ "${ONEOS_GUEST_SEHBT_NOWAIT:-1}" = 1 ]; then
+    if $BB timeout 5 service check vendor.samsung.hardware.bluetooth.ISehBluetooth/default 2>/dev/null | grep -q ': found'; then
+        echo "Bluetooth: One UI has ISehBluetooth; the image's service-bluetooth.jar is left as it is"
+    else
+        chmod 644 "$STAGE/service-bluetooth_patched.jar"
+        SBT_DONE=0
+        for vdir in "$ROOTFS/apex/com.android.bt" "$ROOTFS/apex/com.android.bt"@*; do
+            SBJ="$vdir/javalib/service-bluetooth.jar"
+            [ -f "$SBJ" ] && [ ! -L "$SBJ" ] || continue
+            SBT_SUM=$($BB sha256sum "$SBJ" 2>/dev/null | cut -c1-64)
+            [ "$SBT_SUM" = "$SBT_ORIG" ] || $BB cmp -s "$SBJ" "$STAGE/service-bluetooth_patched.jar" || continue
+            $BB umount -l "$SBJ" 2>/dev/null || true
+            $BB mount --bind "$STAGE/service-bluetooth_patched.jar" "$SBJ" && SBT_DONE=1
+        done
+        if [ "$SBT_DONE" = 1 ]; then
+            echo "Bluetooth: no ISehBluetooth on this phone; bound service-bluetooth_patched.jar (no waiting for it)"
+        else
+            echo "Bluetooth: no ISehBluetooth on this phone, but the guest's service-bluetooth.jar is not the known one; skipped"
+        fi
+    fi
+fi
 # framework-wifi_patched.jar (boot class path): VivoTrafficStats on vivo's overseas
 # path (patches/vivo_traffic_stats.py): its natives read One UI's BPF stats maps with
 # vivo's CN layout and aborted system_server (fourth CN run).
@@ -9802,6 +9894,72 @@ if [ "$A17_ON_A16" = 1 ] && [ "${ONEOS_GUEST_NFC_APP:-1}" = 1 ] && [ ! -e /apex/
             fi
         else
             echo "!!! NFC: could not copy the image's NfcNciApex to the stage; NFC stays off"
+        fi
+    fi
+fi
+# Telecom on a One UI 8 phone (0.5.58, S22 Ultra Evolution X b4e3ef9d on 0.5.57-evoxtest1: system_server died
+# binding TelecomService, "Resources$NotFoundException: String resource ID #0x0" in TelecomResourceId.getText,
+# after "com.android.server.telecom.resources is allowlisted but not present"). Android 17 keeps Telecom's apps
+# (TelecomServiceResources, TelecomUi) in the com.android.telephonycore module; One UI 8 has no such module, so its
+# apexd never lists it and the guest's package manager never installs them: the NFC case above. The same way:
+# each priv-app of the image's module as a privileged app on the guest's system partition, with the module's
+# privapp-permissions and preinstalled-packages files. Only when One UI has no telephonycore of its own.
+# ONEOS_GUEST_TELECOM_APPS=0 leaves them out.
+if [ "$A17_ON_A16" = 1 ] && [ "${ONEOS_GUEST_TELECOM_APPS:-1}" = 1 ] && [ ! -e /apex/com.android.telephonycore ] &&
+        [ -d "$ROOTFS/apex/com.android.telephonycore/priv-app" ]; then
+    TM="$ROOTFS/apex/com.android.telephonycore"; TSYS="$ROOTFS/system"; TW="$STAGE/telecom_app"
+    rm -rf "$TW" && mkdir -p "$TW/app" "$TW/perm" "$TW/sysconfig"
+    tnames=""; tok=1
+    for d in "$TM"/priv-app/*; do
+        [ -d "$d" ] || continue
+        n=${d##*/}; n=${n%%@*}
+        a=$(ls "$d"/*.apk 2>/dev/null | head -n 1)
+        [ -n "$a" ] && [ ! -e "$TSYS/priv-app/$n" ] || continue
+        mkdir -p "$TW/app/$n" && cp "$a" "$TW/app/$n/$n.apk" && tnames="$tnames $n" || tok=0
+    done
+    tperm=""; tsys=""
+    for f in "$TM"/etc/permissions/*.xml; do
+        [ -f "$f" ] && [ ! -e "$TSYS/etc/permissions/${f##*/}" ] || continue
+        cp "$f" "$TW/perm/" && tperm="$tperm ${f##*/}" || tok=0
+    done
+    for f in "$TM"/etc/sysconfig/*.xml; do
+        [ -f "$f" ] && [ ! -e "$TSYS/etc/sysconfig/${f##*/}" ] || continue
+        cp "$f" "$TW/sysconfig/" && tsys="$tsys ${f##*/}" || tok=0
+    done
+    if [ $tok = 0 ] || [ -z "$tnames" ] || [ ! -d "$TSYS/priv-app" ] || [ ! -d "$TSYS/etc/permissions" ]; then
+        echo "!!! Telecom apps: not copied from the image's telephonycore module (apps:${tnames:- none}); calls may stop the system"
+    else
+        find "$TW" -type d -exec chmod 755 {} +; find "$TW" -type f -exec chmod 644 {} +
+        $BB chcon -R u:object_r:system_file:s0 "$TW" 2>/dev/null
+        tfarm=""
+        for n in $tnames; do tfarm="$tfarm $n/"; done
+        # shellcheck disable=SC2086
+        if farm_dir "$TSYS/priv-app" "$STAGE/telecom_privapp_farm" $tfarm; then
+            for n in $tnames; do
+                $BB mount --bind "$TW/app/$n" "$TSYS/priv-app/$n" || tok=0
+            done
+        else
+            tok=0
+        fi
+        if [ $tok = 1 ] && [ -n "$tperm" ]; then
+            # shellcheck disable=SC2086
+            farm_dir "$TSYS/etc/permissions" "$STAGE/telecom_perm_farm" $tperm || tok=0
+            for f in $tperm; do
+                [ $tok = 1 ] && { $BB mount --bind "$TW/perm/$f" "$TSYS/etc/permissions/$f" || tok=0; }
+            done
+        fi
+        if [ $tok = 1 ] && [ -n "$tsys" ] && [ -d "$TSYS/etc/sysconfig" ]; then
+            # shellcheck disable=SC2086
+            if farm_dir "$TSYS/etc/sysconfig" "$STAGE/telecom_sysconfig_farm" $tsys; then
+                for f in $tsys; do $BB mount --bind "$TW/sysconfig/$f" "$TSYS/etc/sysconfig/$f" || echo "!!! Telecom apps: $f not bound"; done
+            else
+                echo "!!! Telecom apps: preinstalled-packages files not added (the apps may not be installed for the user)"
+            fi
+        fi
+        if [ $tok = 1 ]; then
+            echo "Telecom apps: the image's telephonycore apps as ${TSYS#$ROOTFS/}/priv-app (One UI 8 has no telephonycore module):$tnames; permissions:${tperm:- none}"
+        else
+            echo "!!! Telecom apps: could not add them to ${TSYS#$ROOTFS/}; calls may stop the system"
         fi
     fi
 fi

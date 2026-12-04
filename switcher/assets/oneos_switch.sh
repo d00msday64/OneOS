@@ -183,7 +183,7 @@ done
 GUARD_JARS="services_patched.jar $(awk '$2 == "oplus-services_patched.jar" || $2 == "vold_patched" || $2 == "service.incremental_patched.so" ||
                                        $2 == "miui-services_patched.jar" || $2 == "apprecovery.proinstaller_patched.jar" ||
                                        $2 == "framework_patched.jar" || $2 == "miui-wifi-service_patched.jar" || $2 == "miui-telephony-common_patched.jar" ||
-                                       $2 == "telephony-common_patched.jar" || $2 == "framework_patched_oneui95.jar" || $2 == "framework_patched_oneui8.jar" { print $2 }' "$STAGE/guards.txt")"
+                                       $2 == "telephony-common_patched.jar" || $2 == "framework_patched_oneui95.jar" || $2 == "framework_patched_oneui8.jar" || $2 == "service-bluetooth_patched.jar" { print $2 }' "$STAGE/guards.txt")"
 
 if [ "$APP" = 1 ]; then
     # Every staged file (files.sha256, written by the app's root script; all
@@ -783,6 +783,11 @@ esac
 # inner one. Recorded only while it is One UI's display 0 (dumpsys display's
 # DisplayInfo: the active mode's width and the override density), so a flip
 # switched shut leaves the guest at the base density.
+# 0.5.59: One UI's own Dolby setting, while its audioserver still runs (S24 Ultra PixelOS 3ac668b3: One UI had Dolby
+# off, OneOS turned it on with the Auto profile in the guest and short videos "pumped"). guest_start.sh follows it.
+rm -f "$STAGE/data/oneos_host_dolby"
+HDOLBY=$(timeout 10 dumpsys media.audio_flinger 2>/dev/null | grep -o 'dolby_\(enable\|profile\)=[0-9]*' | tail -n 2 | tr '\n' ' ')
+case "$HDOLBY" in *dolby_enable=*) [ -d "$STAGE/data" ] && echo "$HDOLBY" > "$STAGE/data/oneos_host_dolby"; echo "One UI's Dolby: $HDOLBY" ;; *) echo "One UI's Dolby: not read (the guest keeps Dolby on, Auto)" ;; esac
 rm -f "$STAGE/host_display"
 echo "preflight: display reset done $(date +%T)"
 MLINE=$(printf '%s\n' "$HLINE" | while IFS= read -r l; do
@@ -1392,6 +1397,10 @@ if [ "${ONEOS_KEEP_DEBUG_TAGS:-0}" != 1 ]; then
         setprop "$k" I 2>/dev/null && n=$((n + 1))
     done
     echo "Log levels: $n of One UI's log.tag keys at D/V set to I for the session"
+    # 0.5.59 (S23 LineageOS bf53646b on 0.5.58: six keys reset, InputReader still dumped at D on every touch):
+    # what is still at a debug level (persist.log.tag.*, the global log.tag, lower case) goes in the log.
+    left=$(getprop | grep -iE '^\[(persist\.)?log\.tag[^]]*\]: \[(v|d|verbose|debug)\]$' | head -n 30 | tr '\n' ' ')
+    [ -z "$left" ] || echo "Log levels still at debug after the reset: $left"
 fi
 
 # Wifi handover, recorded while One UI still runs. The guest's WifiService gets
@@ -2062,10 +2071,22 @@ BTA_SEH=vendor.samsung.hardware.bluetooth.audio.ISehBluetoothAudioProviderFactor
 BT_WHY=""
 BT_FRAG=$(grep -l -s "vendor.samsung.hardware.bluetooth.audio" /vendor/etc/vintf/manifest/*.xml | head -n 1)
 [ -n "$BT_FRAG" ] || BT_FRAG=$(grep -l -s "vendor.samsung.hardware.bluetooth.audio" /vendor/etc/vintf/manifest.xml)
+# Pull request #416 (ItsJustJoshDev): the Galaxy S22 (SM8450, sku taro) declares Samsung's HAL in
+# /vendor/etc/vintf/manifest_taro.xml, its HIDL 2.1 factory only (reports/BLUETOOTH_HIDL_FINDINGS.md). Read only
+# to say so below; where the manifests above declare nothing the bridge stays off as before.
+BT_SKUFRAG=""
+if [ -z "$BT_FRAG" ]; then
+    BT_SKU=$(getprop ro.boot.product.vendor.sku)
+    BT_SKUFRAG=$(grep -l -s "vendor.samsung.hardware.bluetooth.audio" ${BT_SKU:+"/vendor/etc/vintf/manifest_${BT_SKU}.xml"} \
+        /odm/etc/vintf/manifest*.xml /odm/etc/vintf/manifest/*.xml 2>/dev/null | head -n 1)
+fi
 if [ "${ONEOS_GUEST_BT_AUDIO_BRIDGE:-1}" != 1 ]; then
     BT_WHY="off (ONEOS_GUEST_BT_AUDIO_BRIDGE=$ONEOS_GUEST_BT_AUDIO_BRIDGE)"
 elif [ ! -f "$STAGE/oneos_btaudio" ] || [ -L "$STAGE/oneos_btaudio" ]; then
     BT_WHY="no oneos_btaudio in the stage"
+elif [ -z "$BT_FRAG" ] && [ -n "$BT_SKUFRAG" ] && ! grep -qs 'ISehBluetoothAudioProviderFactory' "$BT_SKUFRAG" &&
+     grep -qs 'ISehBluetoothAudioProvidersFactory' "$BT_SKUFRAG"; then
+    BT_WHY="not started: Samsung's Bluetooth audio HAL on this phone is the older HIDL one ($BT_SKUFRAG), which the bridge cannot serve (no Bluetooth audio in the guest)"
 elif [ -z "$BT_FRAG" ]; then
     BT_WHY="not needed (no vendor manifest declares Samsung's Bluetooth audio HAL)"
 elif chmod 755 "$STAGE/oneos_btaudio" && [ "$(timeout 5 "$STAGE/oneos_btaudio" --declared "$BTA_AOSP" 2>/dev/null)" = 1 ]; then
@@ -2721,10 +2742,14 @@ G() { "$BB" nsenter -t "$P" -m /system/bin/sh /data/oneos_genv.sh "$@"; }
 t=0
 while [ $t -lt 900 ]; do
     kill -0 "$P" 2>/dev/null || exit 0
-    case "$(G /system/bin/service check overlay 2>/dev/null)" in *": found"*) break ;; esac
+    # 0.5.59: statusbar, not overlay (S23 FE 1880ac66: overlay changes while WindowManager was still being set up
+    # deadlocked system_server, main holding WindowManagerGlobalLock and waiting for ActivityManagerProcLock,
+    # android.fg the other way round, PLATFORM WATCHDOG RESET 70 s later). statusbar is published after
+    # setWindowManager and still before SystemUI starts.
+    case "$(G /system/bin/service check statusbar 2>/dev/null)" in *": found"*) break ;; esac
     sleep 0.1; t=$((t + 1))
 done
-[ $t -lt 900 ] || { echo "[UI Activator] early overlays: the guest's overlay service did not answer"; exit 0; }
+[ $t -lt 900 ] || { echo "[UI Activator] early overlays: the guest's status bar service did not answer"; exit 0; }
 ON=''; n0=0
 for f in "$ST"/OneOS*; do
     [ -f "$f" ] && [ ! -L "$f" ] || continue
@@ -2746,7 +2771,7 @@ for f in "$ST"/OneOS*; do
 done
 wait
 ON=$(G /system/bin/cmd overlay list --user 0 2>/dev/null | sed -n 's/^.*\[x\] com\.android\.shell:\(OneOS[A-Za-z0-9_]*\)$/\1/p' | tr '\n' ' ')
-echo "[UI Activator] early overlays: $n0 saved, on before SystemUI: ${ON:-none} ($((t / 10)) s for the overlay service; SystemUI $(G /system/bin/pidof com.android.systemui >/dev/null 2>&1 && echo already up || echo not up yet))"
+echo "[UI Activator] early overlays: $n0 saved, on before SystemUI: ${ON:-none} ($((t / 10)) s for the status bar service; SystemUI $(G /system/bin/pidof com.android.systemui >/dev/null 2>&1 && echo already up || echo not up yet))"
 OVLEARLY
 chmod 700 "$STAGE/tmp/ovl_early.sh"
 # 0.5.18: kept in a variable, written to a file through a here-document (no argument: /system/bin/sh's printf is a
@@ -4145,6 +4170,17 @@ while true; do
                         :*|*:|*:*[!0-9]*) ;;
                         *) HRCG=\$(awk -v v=\"\$HRC\" -v k=\"\$SBK\" 'BEGIN { split(k, a, \" \"); printf \"%d\", v * a[1] / a[2] + 0.5 }') ;;
                     esac
+                    # 0.5.59 (A34 HyperOS 7ed8f4f8: clock and battery half cut off): HyperOS lays its clock row out for a
+                    # bar of 36 dp at least; One UI's 75 px on the A34 (420 dpi) is 28.6 dp. At least 36 dp at the
+                    # guest's density for HyperOS (the A36's 101 px are 36 dp there, the size the owner approved).
+                    if [ $GUEST_MIUI = 1 ]; then
+                        GDN=\$($BB nsenter -t \$PID -m /system/bin/sh /data/oneos_genv.sh /system/bin/wm density -d 0 2>/dev/null | sed -n 's/^[A-Za-z]* density: \([0-9]*\)\$/\1/p' | tail -n 1)
+                        MSB=\$(awk -v d=\"\$GDN\" 'BEGIN { if (d + 0 > 0) printf \"%d\", (36 * d + 159) / 160 }')
+                        case \"\$HSBG:\$MSB\" in
+                            *[!0-9:]*|:*|*:) ;;
+                            *) [ \$HSBG -ge \$MSB ] || { echo \"[UI Activator] status bar: \$HSBG px is under 36 dp at \$GDN dpi; \$MSB px for HyperOS\"; HSBG=\$MSB; } ;;
+                        esac
+                    fi
                     case \"\$HSB\" in
                         ''|*[!0-9]*) ;;
                         *) r=\$(gdim OneOSStatusBarHeight android android:dimen/status_bar_height_default=\$HSBG android:dimen/status_bar_height_portrait=\$HSBG)
@@ -4161,6 +4197,8 @@ while true; do
                            if [ $GUEST_MIUI = 1 ]; then
                                CY=\$(echo \"\$CUTR\" | tr -c '0-9,-' ' ' | tr ' ' '\\n' | sed -n 's/^-*[0-9]*,\\([0-9][0-9]*\\)\$/\\1/p' | sort -n | sed -n '1p;\$p' | tr '\\n' ' ')
                                CY=\$(echo \"\$CY\" | awk 'NF == 2 && \$2 > \$1 { printf \"%d\", (\$1 + \$2) / 2 }')
+                               # A notch from the top edge (HNW, A34): the middle of the bar instead, the island sits in it.
+                               [ \"\$HNW\" = 1 ] && [ -n \"\$HSBG\" ] && CY=\$((HSBG / 2))
                                if [ -n \"\$CY\" ]; then
                                    r=\$(gdim OneOSIslandCenter com.android.systemui com.android.systemui:dimen/cut_out_center_y=\$CY)
                                    case \"\$r\" in registered*) OVS=\"\$OVS OneOSIslandCenter\" ;; *) DIMS=\"\$DIMS island \$CY px: \$r;\" ;; esac
@@ -5124,6 +5162,9 @@ if [ $HEAT_CAP = 1 ] || [ $GUEST_THERMAL_MAP = 1 ]; then
                 # (skin 40 C, or already capped for charging): the direct charger at 44 C with the skin at 38 C held the
                 # clocks at 80% for minutes (Settings scroll: 27% of frames over budget capped, 7% at full clock).
                 warm=\$(awk -v s=\"\$sk\" -v l=\$chl 'BEGIN { print (s + 0 >= 40 || l > 0) ? 1 : 0 }')
+                # 0.5.59 (S23 FE c6f30661: the guest's first boot compiled 420 apps at 65% of the clocks for minutes,
+                # skin 40.8 C, direct charger 48 C; very sluggish): not while dex2oat runs. The skin levels still apply.
+                pidof dex2oat64 >/dev/null 2>&1 && warm=0
                 [ \$on = 1 ] && [ \$dt -gt 0 ] && [ \$warm = 1 ] && ch=\$(awk -v d=\$dt -v l=\$chl 'BEGIN { t[1] = 440; t[2] = 480; while (l < 2 && d >= t[l + 1]) l++; while (l > 0 && d < t[l] - 20) l--; print l }')
             fi
             chl=\$ch
@@ -5752,6 +5793,9 @@ if [ "$RETURN_MAX" -gt 0 ]; then
                 dead=\$((dead + 10))
                 if [ \$dead -ge 30 ]; then
                     echo \"\$(date) guest zygote/system_server gone for \${dead}s after \${t}s, returning to One UI\"
+                    # 0.5.59: the guest's last log lines for the report even with Full session logs off (S23 FE
+                    # 1880ac66: the system died 110 s in and the report had nothing to show why).
+                    mkdir -p $STAGE/logs && timeout 15 logcat -b main,system,crash -d -t 6000 > $STAGE/logs/guest_death_logcat.log 2>/dev/null
                     exec /system/bin/sh $STAGE/return_to_oneui.sh
                 fi
             fi

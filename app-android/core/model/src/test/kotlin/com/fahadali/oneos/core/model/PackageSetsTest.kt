@@ -49,7 +49,7 @@ class PackageSetsTest {
         assertEquals("out/overlays_pixel_f8u_r21", pixel.sourceDir)
         assertEquals(
             listOf(PackageSets.N6_GLOBAL_F8, n6, PackageSets.X9U_IN_1105_SULTRA, pixel, PackageSets.PIXEL_SULTRA, PackageSets.PIXEL_F8, PackageSets.PIXEL9_SULTRA,
-                PackageSets.INFINITYX, PackageSets.HYPER_F8U, PackageSets.HYPER_HK, PackageSets.NOTHING_F8U, PackageSets.NOTHING_A, PackageSets.OXYGEN16, PackageSets.OXYGEN17_PAD, PackageSets.ORIGINOS, PackageSets.LINEAGE, PackageSets.ONEUI95, PackageSets.ONEUI95_F8, PackageSets.ONEUI95_A16, PackageSets.X9U_IN_1105_A16, PackageSets.OXYGEN17_PAD_A16, PackageSets.PIXELOS, PackageSets.EVOX),
+                PackageSets.INFINITYX, PackageSets.HYPER_F8U, PackageSets.HYPER_HK, PackageSets.NOTHING_F8U, PackageSets.NOTHING_A, PackageSets.OXYGEN16, PackageSets.OXYGEN17_PAD, PackageSets.ORIGINOS, PackageSets.LINEAGE, PackageSets.ONEUI95, PackageSets.ONEUI95_F8, PackageSets.ONEUI95_A16, PackageSets.X9U_IN_1105_A16, PackageSets.OXYGEN17_PAD_A16, PackageSets.NOTHING_A_A16, PackageSets.PIXELOS, PackageSets.EVOX, PackageSets.EVOX_A16),
             PackageSets.ALL,
         )
         // OxygenOS 17 for tablets on One UI 8 (unofficial, Tab S8 Ultra): the Pad set plus the S22 ColorOS set's Android 17 modules, no camera jar.
@@ -59,6 +59,35 @@ class PackageSetsTest {
         assertEquals(FileRole.GUEST_FIX, pad16.file(PackageSets.A17_CONNECTIVITY_NATIVE)?.role)
         assertEquals(FileRole.GUARD_JAR, pad16.file("framework_patched_oneui8.jar")?.role)
         assertTrue(PackageSets.ID_OXYGEN17_PAD_A16 in PackageSets.TESTER_ONLY)
+        // Nothing OS 5 on One UI 8 (0.5.59, pull request #416): the nothing-a files plus the image's Android 17 modules,
+        // connectivity_native and qti-telephony-utils with ims-ext-common's classes; no One UI 8 camera jars.
+        val nt16 = PackageSets.NOTHING_A_A16
+        assertEquals("out/overlays_nothing_a_a16_r1", nt16.sourceDir)
+        assertEquals(Images.ID_NOTHING_ASTEROIDS, nt16.imageId)
+        assertTrue(PackageSets.ID_NOTHING_A_A16 in PackageSets.TESTER_ONLY)
+        assertTrue(PackageSets.NOTHING_A.files.all { it in nt16.files })
+        assertEquals(FileRole.GUEST_FIX, nt16.file(PackageSets.A17_CONNECTIVITY_NATIVE)?.role)
+        assertEquals(FileRole.FRAMEWORK_JAR, nt16.file("qti-telephony-utils_patched.jar")?.role)
+        assertTrue((PackageSets.A16_EXTRA_PAYLOADS + listOf("npumanager", "webapp", "telephonycore")).all { nt16.file("${it}_payload.img")?.role == FileRole.APEX_PAYLOAD })
+        assertNull(nt16.file("framework_patched_oneui8.jar"))
+        assertEquals(nt16.names.size, nt16.names.toSet().size)
+        assertEquals(PackageSets.NOTHING_A.files.size + 13 + 3 + 2, nt16.files.size)
+        assertEquals(PackageSets.NOTHING_A.omitted, nt16.omitted)
+        // Evolution X on One UI 8 (0.5.57, testers): the evox r5 files without the One UI 9.5 camera, plus One UI 8's
+        // camera jars, the image's Android 17 modules and connectivity_native (scripts/make-a16-set.sh).
+        val evox16 = PackageSets.EVOX_A16
+        assertEquals("out/overlays_evox_a16_r5", evox16.sourceDir)
+        assertEquals(Images.ID_EVOX_GARNET, evox16.imageId)
+        assertTrue(PackageSets.ID_EVOX_A16 in PackageSets.TESTER_ONLY)
+        assertNull(evox16.file("framework_patched_oneui95.jar"))
+        assertNull(evox16.file("libcamera_client_patched_oneui95.so"))
+        assertEquals(FileRole.GUARD_JAR, evox16.file("framework_patched_oneui8.jar")?.role)
+        assertEquals(FileRole.GUARD_JAR, evox16.file("framework_patched_oneui85.jar")?.role)
+        assertEquals(FileRole.GUEST_FIX, evox16.file(PackageSets.A17_CONNECTIVITY_NATIVE)?.role)
+        assertTrue((PackageSets.A16_EXTRA_PAYLOADS + listOf("npumanager", "webapp", "nfcservices", "telephonycore")).all { evox16.file("${it}_payload.img")?.role == FileRole.APEX_PAYLOAD })
+        assertEquals(evox16.names.size, evox16.names.toSet().size)
+        assertEquals(PackageSets.EVOX.files.size - 2 + 11 + 2 + 3, evox16.files.size)
+        assertEquals(PackageSets.EVOX.omitted, evox16.omitted)
         // ColorOS 17 on One UI 8 (0.5.51, testers): the X9U IN files without the One UI 9.5 camera, plus One UI 8's.
         val cos16 = PackageSets.X9U_IN_1105_A16
         assertEquals("out/overlays_x9u_in_1105_a16_r8", cos16.sourceDir)
@@ -102,7 +131,7 @@ class PackageSetsTest {
         val lineage = PackageSets.LINEAGE
         assertEquals("lineage", lineage.id)
         assertEquals(Images.ID_LINEAGE, lineage.imageId)
-        assertEquals("out/overlays_lineage_r19", lineage.sourceDir)
+        assertEquals("out/overlays_lineage_r21", lineage.sourceDir)
         assertEquals(42, lineage.files.size) // r11: + the One UI 9.5 camera variants; 0.5.14 r6: + samcam_a.tar, samcam_bar.tar; 0.5.07 r3: + libbootanimation_preapex_patched.so; 0.5.06 r2: + OneOSPixelDoze.apk (AOD)
         assertEquals(20, lineage.files.count { it.role == FileRole.APEX_PAYLOAD })
         assertEquals(listOf(PackageSets.TETHERING, PackageSets.CELLBROADCAST), lineage.omitted)
