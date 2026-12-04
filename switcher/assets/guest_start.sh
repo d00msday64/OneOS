@@ -2670,10 +2670,10 @@ fi
 # and livealert_effect_light.enable as off and sent enableLight=0 to every live-update card (no glass edge on the
 # live bar, notification cards and lock screen; Quick Settings has its own switch), and the wallpapers, launcher
 # and others missed theirs (com.oplus.wallpapers.os_version_type FULL_WEIGHT among them). This adds the image's
-# my_product, my_region and my_stock entries the provider does not hold yet (it does not keep them over a ColorOS
-# restart, so this runs at every start; until it is done the glow and wallpapers are missing): simple values only (no nested lists), never over an entry already there (OneOS's charging
+# my_product, my_region and my_stock entries the provider does not hold yet, and again whenever ColorOS rebuilds the
+# table (see the marker below; until then the glow and wallpapers are missing): simple values only (no nested lists), never over an entry already there (OneOS's charging
 # ones), and not com.android.settings.disable_multi_user_low_mem (my_product and my_stock disagree). After a first
-# import, SystemUI and the launcher start again to read them. ONEOS_GUEST_APP_FEATURES=0 leaves the provider alone.
+# import, SystemUI and the launcher start again to read them. It stays running for the session (a query every 2 min). ONEOS_GUEST_APP_FEATURES=0 leaves the provider alone.
 # Log: /data/oneos_appfeatures.log.
 if [ "${ONEOS_PROFILE:-}" = tab-s8-ultra-5g ] && [ "${ONEOS_GUEST_APP_FEATURES:-1}" = 1 ] &&
    { [ -e /system/framework/oplus-services.jar ] || [ -L /system/framework/oplus-services.jar ]; }; then
@@ -2681,25 +2681,30 @@ if [ "${ONEOS_PROFILE:-}" = tab-s8-ultra-5g ] && [ "${ONEOS_GUEST_APP_FEATURES:-
 #!/system/bin/sh
 U=content://com.oplus.customize.coreapp.configmanager.configprovider.AppFeatureProvider/app_feature
 LOG=/data/oneos_appfeatures.log
+MARK=oneos.appfeatures.imported
+LOOK='systemui|launcher|wallpapers|keyguard|uxdesign|aod'
 log() { echo "$(date +%T) $*" >> $LOG; }
+# ColorOS's ConfigManager empties the table and reloads it from the files it finds (none in a session) at its
+# own start (initFeatureConfig, which can come after this import began: run 2026-12-04 14:49 lost the 71 entries
+# added first) and on a "SIM absent" event (restoreStaticFeatureConfig). It logs neither here, so a marker entry
+# shows a rebuild: while it is there nothing is done; when it is gone, everything goes in again.
+marked() { timeout 20 content query --uri $U --where "featurename=\"$MARK\"" 2>/dev/null | grep -q '^Row'; }
 j=0
 while [ $j -lt 180 ]; do
     timeout 5 content query --uri $U --where 'featurename="oneos.probe"' >/dev/null 2>&1 && break
     sleep 1; j=$((j + 1))
 done
 [ $j -lt 180 ] || { log "provider not up after 180 s, nothing imported"; exit 0; }
-HAVE=/data/oneos_appfeatures.have
-timeout 90 content query --uri $U --projection featurename 2>/dev/null | sed -n 's/.*featurename=\([^,]*\),*.*/\1/p' > $HAVE
-# One entry at a time takes about 1 s each (a content tool start), about 4 min for all: SystemUI, launcher,
-# wallpaper and look entries go first, then the rest, 6 at a time.
 : > /data/oneos_appfeatures.todo
 for f in /my_product/etc/extension/com.oplus.app-features.xml /my_region/etc/extension/com.oplus.app-features.xml \
          /my_stock/etc/extension/com.oplus.app-features.xml; do
     [ -f "$f" ] && grep -o '<app_feature [^>]*/>' "$f" >> /data/oneos_appfeatures.todo
 done
-{ grep -E 'name="[^"]*(systemui|launcher|wallpapers|keyguard|uxdesign|aod)' /data/oneos_appfeatures.todo
-  grep -vE 'name="[^"]*(systemui|launcher|wallpapers|keyguard|uxdesign|aod)' /data/oneos_appfeatures.todo; } > /data/oneos_appfeatures.tmp
-RES=/data/oneos_appfeatures.res; : > $RES
+{ grep -E "name=\"[^\"]*($LOOK)" /data/oneos_appfeatures.todo
+  grep -vE "name=\"[^\"]*($LOOK)" /data/oneos_appfeatures.todo; } > /data/oneos_appfeatures.list
+rm -f /data/oneos_appfeatures.todo
+HAVE=/data/oneos_appfeatures.have
+RES=/data/oneos_appfeatures.res
 add_one() {
     n=$1; a=$2
     if [ -n "$a" ]; then
@@ -2709,29 +2714,42 @@ add_one() {
         timeout 10 content insert --uri $U --bind "featurename:s:$n" >/dev/null 2>&1
     fi && echo "ok $n" >> $RES || echo "fail $n" >> $RES
 }
-k=0
-while IFS= read -r l; do
-    n=$(printf '%s\n' "$l" | sed -n 's/.*name="\([^"]*\)".*/\1/p')
-    [ -n "$n" ] || continue
-    case "$n" in com.android.settings.disable_multi_user_low_mem) continue ;; esac
-    grep -qxF "$n" $HAVE && continue
-    echo "$n" >> $HAVE
-    a=$(printf '%s\n' "$l" | sed -n 's/.*args="\([^"]*\)".*/\1/p' | sed 's/&quot;/"/g; s/&lt;/</g; s/&gt;/>/g; s/&apos;/'"'"'/g; s/&amp;/\&/g')
-    add_one "$n" "$a" &
-    k=$((k + 1)); [ $((k % 6)) = 0 ] && wait
-done < /data/oneos_appfeatures.tmp
-wait
-rm -f /data/oneos_appfeatures.tmp /data/oneos_appfeatures.todo
-added=$(grep -c '^ok ' $RES); failed=$(grep -c '^fail ' $RES)
-grep '^fail ' $RES | while read -r _ n; do log "could not add $n"; done
-ui=0; grep -qE '^ok .*(systemui|launcher|wallpapers|keyguard|uxdesign|aod)' $RES && ui=1
-log "image app features: $added added, $failed failed, $(wc -l < $HAVE) in the provider"
-if [ $ui = 1 ]; then
-    timeout 5 am force-stop com.oplus.wallpapers >/dev/null 2>&1
-    timeout 5 am force-stop com.android.launcher >/dev/null 2>&1
-    kill $(pidof com.android.systemui) 2>/dev/null
-    log "SystemUI, launcher and wallpapers restarted to read the new features"
-fi
+import() {
+    timeout 90 content query --uri $U --projection featurename 2>/dev/null | sed -n 's/.*featurename=\([^,]*\),*.*/\1/p' > $HAVE
+    : > $RES; k=0
+    # One entry takes about 1 s (a content tool start): 6 at a time, the look entries first.
+    while IFS= read -r l; do
+        n=$(printf '%s\n' "$l" | sed -n 's/.*name="\([^"]*\)".*/\1/p')
+        [ -n "$n" ] || continue
+        case "$n" in com.android.settings.disable_multi_user_low_mem) continue ;; esac
+        grep -qxF "$n" $HAVE && continue
+        echo "$n" >> $HAVE
+        a=$(printf '%s\n' "$l" | sed -n 's/.*args="\([^"]*\)".*/\1/p' | sed 's/&quot;/"/g; s/&lt;/</g; s/&gt;/>/g; s/&apos;/'"'"'/g; s/&amp;/\&/g')
+        add_one "$n" "$a" &
+        k=$((k + 1)); [ $((k % 6)) = 0 ] && wait
+    done < /data/oneos_appfeatures.list
+    wait
+    timeout 10 content insert --uri $U --bind "featurename:s:$MARK" --bind 'parameters:s:boolean\:true' >/dev/null 2>&1
+    added=$(grep -c '^ok ' $RES); failed=$(grep -c '^fail ' $RES)
+    grep '^fail ' $RES | while read -r _ n; do log "could not add $n"; done
+    log "image app features ($1): $added added, $failed failed"
+    if grep -qE "^ok .*($LOOK)" $RES; then
+        timeout 5 am force-stop com.oplus.wallpapers >/dev/null 2>&1
+        timeout 5 am force-stop com.android.launcher >/dev/null 2>&1
+        kill $(pidof com.android.systemui) 2>/dev/null
+        log "SystemUI, launcher and wallpapers restarted to read them"
+    fi
+}
+import "start"
+t=0
+while :; do
+    if [ $t -lt 300 ]; then sleep 20; t=$((t + 20)); else sleep 120; fi
+    pidof system_server >/dev/null 2>&1 || exit 0
+    marked && continue
+    # A second look before acting: a query can fail while system_server is busy.
+    sleep 3; marked && continue
+    import "table rebuilt by ColorOS after $t s"
+done
 APPFEAT
     chmod 755 /data/oneos_appfeatures.sh
     /system/bin/sh /data/oneos_appfeatures.sh </dev/null >/dev/null 2>&1 &
