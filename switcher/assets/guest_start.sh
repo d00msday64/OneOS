@@ -2733,7 +2733,11 @@ log() { echo "$(date +%T) $*" >> $LOG; }
 # own start (initFeatureConfig, which can come after this import began: run 2026-12-04 14:49 lost the 71 entries
 # added first) and on a "SIM absent" event (restoreStaticFeatureConfig). It logs neither here, so a marker entry
 # shows a rebuild: while it is there nothing is done; when it is gone, everything goes in again.
-marked() { timeout 20 content query --uri $U --where "featurename=\"$MARK\"" 2>/dev/null | grep -q '^Row'; }
+# The marker goes in last and the look entries first: a rebuild while an import runs (2026-12-04 15:26: ColorOS's
+# start reload took the first 72 and left the marker) shows as a missing first entry, a rebuild later as both missing.
+FIRST=
+has() { timeout 20 content query --uri $U --where "featurename=\"$1\"" 2>/dev/null | grep -q '^Row'; }
+marked() { has "$MARK" && { [ -z "$FIRST" ] || has "$FIRST"; }; }
 j=0
 while [ $j -lt 180 ]; do
     timeout 5 content query --uri $U --where 'featurename="oneos.probe"' >/dev/null 2>&1 && break
@@ -2748,6 +2752,7 @@ done
 { grep -E "name=\"[^\"]*($LOOK)" /data/oneos_appfeatures.todo
   grep -vE "name=\"[^\"]*($LOOK)" /data/oneos_appfeatures.todo; } > /data/oneos_appfeatures.list
 rm -f /data/oneos_appfeatures.todo
+FIRST=$(sed -n 's/.*name="\([^"]*\)".*/\1/p' /data/oneos_appfeatures.list | grep -vxF com.android.settings.disable_multi_user_low_mem | head -1)
 HAVE=/data/oneos_appfeatures.have
 RES=/data/oneos_appfeatures.res
 add_one() {
