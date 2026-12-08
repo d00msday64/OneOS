@@ -1563,7 +1563,8 @@ object Profiles {
      */
     fun withOneUi95OnA16(profiles: List<PhoneProfile>, hostSdk: Int = Experimental.hostSdk): List<PhoneProfile> = profiles.map { p ->
         when {
-            !p.enabled || p.id == ID_TAB_S8_ULTRA_5G -> p
+            // Unofficial (2026-12-08): the Tab S8 Ultra on One UI 8 now gets One UI 9.5 with the One UI 8 set too (tablet identity: tab-*).
+            !p.enabled -> p
             // A One UI 9 phone (SDK 37 and up) keeps the plain One UI 9.5 set ([Experimental.hostSdk]).
             hostSdk != 0 && hostSdk != Experimental.A16_HOST_SDK -> p
             p.choices.all { it.imageId == Images.ID_OXYGEN17_PAD } -> p

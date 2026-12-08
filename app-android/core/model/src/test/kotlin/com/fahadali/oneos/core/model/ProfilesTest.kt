@@ -21,11 +21,13 @@ class ProfilesTest {
         assertTrue(profile.enabled)
         assertEquals("tablet", SessionEnv.values(profile)["ONEOS_GUEST_FORM"])
         assertEquals(ApkSeries.S25, ApkSeries.of(profile.id))
-        // One UI 9.5 on One UI 8 leaves it alone; the ColorOS testing APK adds OxygenOS 17 for tablets with its One UI 8 set.
-        assertEquals(listOf(profile), Profiles.withOneUi95OnA16(listOf(profile)))
-        val tester = Profiles.withColorOsOnA16(Profiles.withOneUi95OnA16(listOf(profile))).single()
+        // Unofficial (2026-12-08): One UI 9.5 on One UI 8 adds One UI 9.5 with its One UI 8 set; the ColorOS testing APK
+        // adds OxygenOS 17 for tablets with its One UI 8 set.
+        val oneUi95 = ImageChoice(Images.ID_ONEUI95, PackageSets.ID_ONEUI95_A16, tested = true)
+        assertEquals(profile.choices + oneUi95, Profiles.withOneUi95OnA16(listOf(profile), hostSdk = 36).single().choices)
+        val tester = Profiles.withColorOsOnA16(Profiles.withOneUi95OnA16(listOf(profile), hostSdk = 36)).single()
         assertEquals(
-            listOf(ImageChoice(Images.ID_OXYGEN16, PackageSets.ID_OXYGEN16, tested = false), ImageChoice(Images.ID_OXYGEN17_PAD, PackageSets.ID_OXYGEN17_PAD_A16, tested = false)),
+            listOf(ImageChoice(Images.ID_OXYGEN16, PackageSets.ID_OXYGEN16, tested = false), oneUi95, ImageChoice(Images.ID_OXYGEN17_PAD, PackageSets.ID_OXYGEN17_PAD_A16, tested = false)),
             tester.choices,
         )
         assertEquals(tester, Profiles.withColorOsOnA16(listOf(tester)).single())
