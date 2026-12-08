@@ -577,7 +577,7 @@ class SystemsFragment : Fragment() {
         // Unofficial (2026-12-03): a profile offering both OxygenOS 16 and the Pad 4 build (the Tab S8 Ultra's tester
         // build) shows the Pad on a card of its own; the family's card keeps OxygenOS 16.
         val padToo = available.any { it.id == Images.ID_OXYGEN16 } && available.any { it.id == Images.ID_OXYGEN17_PAD }
-        val oxygen = image(com.fahadali.oneos.core.model.SystemFamily.OXYGENOS, Images.OXYGEN16, except = Images.ID_OXYGEN17_PAD.takeIf { padToo })
+        val oxygen = image(com.fahadali.oneos.core.model.SystemFamily.OXYGENOS, Images.OXYGEN16, *listOfNotNull(Images.ID_OXYGEN17_PAD.takeIf { padToo }).toTypedArray())
         val origin = image(com.fahadali.oneos.core.model.SystemFamily.ORIGINOS, Images.ORIGINOS7)
         val lineage = image(com.fahadali.oneos.core.model.SystemFamily.LINEAGE, Images.LINEAGE24)
         val oneui = image(com.fahadali.oneos.core.model.SystemFamily.ONEUI, Images.ONEUI95)
