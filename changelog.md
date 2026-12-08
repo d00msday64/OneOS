@@ -1224,3 +1224,70 @@ app, and fixes from the device board.
 - **Back to One UI**: the screen is woken at the start of the return, so the OneOS screen shows even after a screen
   timeout.
 - **About**: everyone who helped is on the Contributors card (LineageOS added); the separate Credits list is gone.
+
+New in 0.5.61: **Dolby pumping fixed**, Evolution X's setup on One UI 8 phones, and better reports.
+- **Dolby** in the other system: Auto (the profile that kept raising and lowering the volume in short videos and
+  some apps) is replaced by Music, and One UI's off stays off. 0.5.60's change did not hold: OneOS's sound helper in
+  the other system set Auto again after the switch. A choice on the OneOS app's Sound page still wins.
+- **One UI 8 phones** (S22 series): Google's setup wizard is skipped in Evolution X and the other Pixel-based
+  systems (it crashed on its first page); add your Google account in Settings.
+- **Reports**: when the other system stops, its last log lines are in the report even with Full session logs off.
+- **Battery**: a OneOS helper checks less often after the first 2 minutes of a session.
+
+New in 0.5.62: **Pixel 18 (Android 18 Developer Preview) on every bar phone on One UI 9**, untested beyond the
+Galaxy A36, and Dolby's Auto profile gone on every phone.
+- **Pixel 18**: Google's own Android 18 preview from the Pixel 7, with Google's apps, offered after Evolution X on
+  the bar phones that have PixelOS. On the A36: double tap to sleep on the lock screen and home screen, Night Light
+  and Display › Colors, always-on display without flicker, fingerprint from the always-on display, face enrolment
+  with a progress ring, Samsung Camera (Google Camera hidden), screen corners at the phone's radius.
+  On One UI 9.5 phones its camera uses One UI 9.5's camera codes, as in Evolution X; Restart SystemUI restarts only
+  SystemUI. The start screen and the OneOS app in the other system now say Pixel 18 (the Android 18 GSI said ColorOS 17).
+- **Now Playing on Pixel 18** (new option on the Pixel 18 card, off by default): songs playing nearby named on the
+  lock screen and always-on display, from Pixel's offline song list, without Pixel's audio chip.
+- **Android 18 GSI** (Google's generic build with Google's apps) on the Galaxy A36 and A27, for testing.
+- **Dolby** in the other system: never Auto on any phone (0.5.61's fix did not reach some phones, such as the S25
+  in Evolution X); without a choice recorded in One UI it starts on, with Music.
+- **Smoother app open and close** in the AOSP-based systems on A and M Galaxies: no blur behind the animation.
+- **Nothing OS on the Galaxy S22 series**: camera on, and the system no longer stops about a minute in on the S22
+  Ultra (Exynos).
+- **PixelOS**: a Network Stack start failure that left Wi-Fi and mobile data off on some phones fixed.
+- **ColorOS**: the face unlock loop that heated some phones (S25 Ultra, A36) fixed.
+- **Update now** with a new system image not on the phone yet opens the download choices instead of showing the
+  same screen again.
+
+New in 0.5.63: **smoother ColorOS on Snapdragon and Exynos Galaxies** (Energobro's PR #456; Snapdragon tuned on the Galaxy A36), Samsung's
+louder speaker in the other system on Snapdragon Galaxies, and **OneOS in Russian** throughout.
+- **ColorOS 17 on Snapdragon and Exynos Galaxies**: the PR's Exynos fixes (5G NR, audio, fingerprint, charging,
+  performance tuning); on every Galaxy Auto-select refresh rate (60-120 Hz) on Galaxy panels, O-Haptics, faster app
+  opening and scrolling (its system and UI apps compiled in full, GPU boosts sized for Adreno, tighter display
+  timings, no more 60/120 Hz flapping).
+- **Louder, fuller speaker** in the other system on Snapdragon Galaxies: Samsung's SoundBoosterPlus now runs there,
+  as in One UI.
+- **ColorOS 17, Nothing OS 5 and Evolution X on the Galaxy A24** held on One UI 8 (dvplay973's PR #461), untested.
+- **OriginOS 7 on the Exynos Galaxy S26 and S26+**, untested.
+- **Pixel 18**: no longer stops at the logo on phones with older vendor policies; Samsung Camera fixed on more
+  phones; side fingerprint enrolment no longer closes Settings.
+- **Samsung Camera on One UI 9.5 phones** such as the S26 Ultra works again in the other system.
+- **Faces and fingerprints** are kept per system: each one enrols its own.
+- **Galaxy A55**: a phone restart during the other system's first start fixed.
+- **Russian**: every screen of the app, the probe and the guest app translated (reckaH2281).
+
+New in 0.5.64: **HyperOS 4 Global on One UI 9.5** (Sunehildeep's PR #454, made on the Galaxy S26 Ultra), **ColorOS 17
+and Pixel 18 on every phone still on One UI 8/8.5**, and Bluetooth in One UI 9.5 on One UI 8 phones.
+- **HyperOS 4 Global on One UI 9.5 phones** (S26 Ultra): home screen and Recents, Privacy Display on Samsung's privacy
+  panel, its own PIN, fingerprint and face, gaze alert, call mic modes with a Quick Settings tile, VoIP sound output,
+  AOD brightness, wider back-gesture edges.
+- **ColorOS 17 and Pixel 18 on the Galaxy S23 FE, A25, A33, A53, A06, A07 5G and F55/E55** held on One UI 8/8.5, as on
+  the S22s, untested.
+- **One UI 9.5 on One UI 8 phones**: Bluetooth turns on again (S22s, S23 FE; beta 2 left it stuck at "turning on").
+- **Flashlight tile** no longer greyed out in Infinity-X, HyperOS, LineageOS and Evolution X on One UI 8.
+- **Galaxy Z Fold8 on One UI 9.5**: the inner screen turns the right way, SMS over IMS works.
+- **Pixel 18 and Evolution X**: fingerprint enrolment on ultrasonic and side-key Galaxies (S24 Ultra, A15, A16 4G);
+  no more SystemUI crashes and late sounds from voice wake-up on MediaTek phones; the A56 no longer drops to 60 Hz
+  between swipes; Settings search on One UI 8 phones fixed.
+- **ColorOS**: SystemUI no longer restarts at a double press of the power key on ultrasonic-fingerprint phones.
+- **LineageOS and Infinity-X on the Galaxy S23**: the touch delay is gone (debug logging of every touch).
+- **Fingerprint and face** in Evolution X and Nothing OS on the S22s.
+- **Mobile data** follows One UI's data SIM on two-SIM phones.
+- **Back to One UI** no longer restarts the phone after an audio restart in the other system.
+

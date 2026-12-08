@@ -144,6 +144,12 @@
           "tested": false
         },
         {
+          "image": "pixel18-panther",
+          "label": "Pixel 18 (Android 18 Developer Preview, Pixel 7 build)",
+          "set": "pixel18",
+          "tested": false
+        },
+        {
           "image": "oneui95-s948b",
           "label": "One UI 9.5, Galaxy S26 Ultra build",
           "set": "oneui95",
@@ -222,6 +228,12 @@
           "tested": false
         },
         {
+          "image": "pixel18-panther",
+          "label": "Pixel 18 (Android 18 Developer Preview, Pixel 7 build)",
+          "set": "pixel18",
+          "tested": false
+        },
+        {
           "image": "oneui95-s948b",
           "label": "One UI 9.5, Galaxy S26 Ultra build",
           "set": "oneui95",
@@ -297,6 +309,12 @@
           "image": "evox17-garnet",
           "label": "Evolution X 17, Redmi Note 13 Pro build",
           "set": "evox",
+          "tested": false
+        },
+        {
+          "image": "pixel18-panther",
+          "label": "Pixel 18 (Android 18 Developer Preview, Pixel 7 build)",
+          "set": "pixel18",
           "tested": false
         },
         {
@@ -441,6 +459,12 @@
           "image": "evox17-garnet",
           "label": "Evolution X 17, Redmi Note 13 Pro build",
           "set": "evox",
+          "tested": false
+        },
+        {
+          "image": "pixel18-panther",
+          "label": "Pixel 18 (Android 18 Developer Preview, Pixel 7 build)",
+          "set": "pixel18",
           "tested": false
         },
         {
@@ -594,6 +618,12 @@
           "tested": false
         },
         {
+          "image": "pixel18-panther",
+          "label": "Pixel 18 (Android 18 Developer Preview, Pixel 7 build)",
+          "set": "pixel18",
+          "tested": false
+        },
+        {
           "image": "oneui95-s948b",
           "label": "One UI 9.5, Galaxy S26 Ultra build",
           "set": "oneui95",
@@ -669,6 +699,12 @@
           "image": "evox17-garnet",
           "label": "Evolution X 17, Redmi Note 13 Pro build",
           "set": "evox",
+          "tested": false
+        },
+        {
+          "image": "pixel18-panther",
+          "label": "Pixel 18 (Android 18 Developer Preview, Pixel 7 build)",
+          "set": "pixel18",
           "tested": false
         },
         {
@@ -750,6 +786,12 @@
           "tested": false
         },
         {
+          "image": "pixel18-panther",
+          "label": "Pixel 18 (Android 18 Developer Preview, Pixel 7 build)",
+          "set": "pixel18",
+          "tested": false
+        },
+        {
           "image": "oneui95-s948b",
           "label": "One UI 9.5, Galaxy S26 Ultra build",
           "set": "oneui95",
@@ -825,6 +867,12 @@
           "image": "evox17-garnet",
           "label": "Evolution X 17, Redmi Note 13 Pro build",
           "set": "evox",
+          "tested": false
+        },
+        {
+          "image": "pixel18-panther",
+          "label": "Pixel 18 (Android 18 Developer Preview, Pixel 7 build)",
+          "set": "pixel18",
           "tested": false
         },
         {
@@ -912,6 +960,12 @@
           "tested": false
         },
         {
+          "image": "pixel18-panther",
+          "label": "Pixel 18 (Android 18 Developer Preview, Pixel 7 build)",
+          "set": "pixel18",
+          "tested": false
+        },
+        {
           "image": "oneui95-s948b",
           "label": "One UI 9.5, Galaxy S26 Ultra build",
           "set": "oneui95",
@@ -996,6 +1050,12 @@
           "tested": false
         },
         {
+          "image": "pixel18-panther",
+          "label": "Pixel 18 (Android 18 Developer Preview, Pixel 7 build)",
+          "set": "pixel18",
+          "tested": false
+        },
+        {
           "image": "oneui95-s948b",
           "label": "One UI 9.5, Galaxy S26 Ultra build",
           "set": "oneui95",
@@ -1074,6 +1134,12 @@
           "tested": false
         },
         {
+          "image": "pixel18-panther",
+          "label": "Pixel 18 (Android 18 Developer Preview, Pixel 7 build)",
+          "set": "pixel18",
+          "tested": false
+        },
+        {
           "image": "oneui95-s948b",
           "label": "One UI 9.5, Galaxy S26 Ultra build",
           "set": "oneui95",
@@ -1134,6 +1200,12 @@
           "tested": false
         },
         {
+          "image": "originos7-pd2609ma",
+          "label": "OriginOS 7, vivo PD2609MA build",
+          "set": "originos",
+          "tested": false
+        },
+        {
           "image": "pixelos17-onyx",
           "label": "PixelOS 17, POCO F7 build",
           "set": "pixelos",
@@ -1143,6 +1215,12 @@
           "image": "evox17-garnet",
           "label": "Evolution X 17, Redmi Note 13 Pro build",
           "set": "evox",
+          "tested": false
+        },
+        {
+          "image": "pixel18-panther",
+          "label": "Pixel 18 (Android 18 Developer Preview, Pixel 7 build)",
+          "set": "pixel18",
           "tested": false
         },
         {
@@ -1278,6 +1356,12 @@
           "tested": false
         },
         {
+          "image": "pixel18-panther",
+          "label": "Pixel 18 (Android 18 Developer Preview, Pixel 7 build)",
+          "set": "pixel18",
+          "tested": false
+        },
+        {
           "image": "oneui95-s948b",
           "label": "One UI 9.5, Galaxy S26 Ultra build",
           "set": "oneui95",
@@ -1347,6 +1431,12 @@
           "image": "evox17-garnet",
           "label": "Evolution X 17, Redmi Note 13 Pro build",
           "set": "evox",
+          "tested": false
+        },
+        {
+          "image": "pixel18-panther",
+          "label": "Pixel 18 (Android 18 Developer Preview, Pixel 7 build)",
+          "set": "pixel18",
           "tested": false
         },
         {
@@ -1554,6 +1644,12 @@
           "tested": false
         },
         {
+          "image": "pixel18-panther",
+          "label": "Pixel 18 (Android 18 Developer Preview, Pixel 7 build)",
+          "set": "pixel18",
+          "tested": false
+        },
+        {
           "image": "oneui95-s948b",
           "label": "One UI 9.5, Galaxy S26 Ultra build",
           "set": "oneui95",
@@ -1683,6 +1779,18 @@
           "image": "evox17-garnet",
           "label": "Evolution X 17, Redmi Note 13 Pro build",
           "set": "evox",
+          "tested": false
+        },
+        {
+          "image": "android18-gsi",
+          "label": "Android 18 Developer Preview, Google GSI",
+          "set": "android18",
+          "tested": false
+        },
+        {
+          "image": "pixel18-panther",
+          "label": "Pixel 18 (Android 18 Developer Preview, Pixel 7 build)",
+          "set": "pixel18",
           "tested": false
         },
         {
@@ -1854,6 +1962,12 @@
           "tested": false
         },
         {
+          "image": "pixel18-panther",
+          "label": "Pixel 18 (Android 18 Developer Preview, Pixel 7 build)",
+          "set": "pixel18",
+          "tested": false
+        },
+        {
           "image": "oneui95-s948b",
           "label": "One UI 9.5, Galaxy S26 Ultra build",
           "set": "oneui95",
@@ -1980,6 +2094,12 @@
           "tested": false
         },
         {
+          "image": "pixel18-panther",
+          "label": "Pixel 18 (Android 18 Developer Preview, Pixel 7 build)",
+          "set": "pixel18",
+          "tested": false
+        },
+        {
           "image": "oneui95-s948b",
           "label": "One UI 9.5, Galaxy S26 Ultra build",
           "set": "oneui95",
@@ -2058,6 +2178,12 @@
           "tested": false
         },
         {
+          "image": "pixel18-panther",
+          "label": "Pixel 18 (Android 18 Developer Preview, Pixel 7 build)",
+          "set": "pixel18",
+          "tested": false
+        },
+        {
           "image": "oneui95-s948b",
           "label": "One UI 9.5, Galaxy S26 Ultra build",
           "set": "oneui95",
@@ -2121,6 +2247,12 @@
           "image": "evox17-garnet",
           "label": "Evolution X 17, Redmi Note 13 Pro build",
           "set": "evox",
+          "tested": false
+        },
+        {
+          "image": "pixel18-panther",
+          "label": "Pixel 18 (Android 18 Developer Preview, Pixel 7 build)",
+          "set": "pixel18",
           "tested": false
         },
         {
@@ -2196,6 +2328,12 @@
           "tested": false
         },
         {
+          "image": "pixel18-panther",
+          "label": "Pixel 18 (Android 18 Developer Preview, Pixel 7 build)",
+          "set": "pixel18",
+          "tested": false
+        },
+        {
           "image": "oneui95-s948b",
           "label": "One UI 9.5, Galaxy S26 Ultra build",
           "set": "oneui95",
@@ -2265,6 +2403,12 @@
           "image": "evox17-garnet",
           "label": "Evolution X 17, Redmi Note 13 Pro build",
           "set": "evox",
+          "tested": false
+        },
+        {
+          "image": "pixel18-panther",
+          "label": "Pixel 18 (Android 18 Developer Preview, Pixel 7 build)",
+          "set": "pixel18",
           "tested": false
         },
         {
@@ -2340,6 +2484,12 @@
           "tested": false
         },
         {
+          "image": "pixel18-panther",
+          "label": "Pixel 18 (Android 18 Developer Preview, Pixel 7 build)",
+          "set": "pixel18",
+          "tested": false
+        },
+        {
           "image": "oneui95-s948b",
           "label": "One UI 9.5, Galaxy S26 Ultra build",
           "set": "oneui95",
@@ -2400,6 +2550,12 @@
           "tested": false
         },
         {
+          "image": "originos7-pd2609ma",
+          "label": "OriginOS 7, vivo PD2609MA build",
+          "set": "originos",
+          "tested": false
+        },
+        {
           "image": "pixelos17-onyx",
           "label": "PixelOS 17, POCO F7 build",
           "set": "pixelos",
@@ -2409,6 +2565,12 @@
           "image": "evox17-garnet",
           "label": "Evolution X 17, Redmi Note 13 Pro build",
           "set": "evox",
+          "tested": false
+        },
+        {
+          "image": "pixel18-panther",
+          "label": "Pixel 18 (Android 18 Developer Preview, Pixel 7 build)",
+          "set": "pixel18",
           "tested": false
         },
         {
@@ -2484,6 +2646,12 @@
           "tested": false
         },
         {
+          "image": "pixel18-panther",
+          "label": "Pixel 18 (Android 18 Developer Preview, Pixel 7 build)",
+          "set": "pixel18",
+          "tested": false
+        },
+        {
           "image": "oneui95-s948b",
           "label": "One UI 9.5, Galaxy S26 Ultra build",
           "set": "oneui95",
@@ -2553,6 +2721,12 @@
           "image": "evox17-garnet",
           "label": "Evolution X 17, Redmi Note 13 Pro build",
           "set": "evox",
+          "tested": false
+        },
+        {
+          "image": "pixel18-panther",
+          "label": "Pixel 18 (Android 18 Developer Preview, Pixel 7 build)",
+          "set": "pixel18",
           "tested": false
         },
         {
@@ -2628,6 +2802,12 @@
           "tested": false
         },
         {
+          "image": "pixel18-panther",
+          "label": "Pixel 18 (Android 18 Developer Preview, Pixel 7 build)",
+          "set": "pixel18",
+          "tested": false
+        },
+        {
           "image": "oneui95-s948b",
           "label": "One UI 9.5, Galaxy S26 Ultra build",
           "set": "oneui95",
@@ -2700,6 +2880,12 @@
           "tested": false
         },
         {
+          "image": "pixel18-panther",
+          "label": "Pixel 18 (Android 18 Developer Preview, Pixel 7 build)",
+          "set": "pixel18",
+          "tested": false
+        },
+        {
           "image": "oneui95-s948b",
           "label": "One UI 9.5, Galaxy S26 Ultra build",
           "set": "oneui95",
@@ -2763,6 +2949,18 @@
           "image": "evox17-garnet",
           "label": "Evolution X 17, Redmi Note 13 Pro build",
           "set": "evox",
+          "tested": false
+        },
+        {
+          "image": "android18-gsi",
+          "label": "Android 18 Developer Preview, Google GSI",
+          "set": "android18",
+          "tested": false
+        },
+        {
+          "image": "pixel18-panther",
+          "label": "Pixel 18 (Android 18 Developer Preview, Pixel 7 build)",
+          "set": "pixel18",
           "tested": false
         },
         {
@@ -2835,6 +3033,12 @@
           "image": "evox17-garnet",
           "label": "Evolution X 17, Redmi Note 13 Pro build",
           "set": "evox",
+          "tested": false
+        },
+        {
+          "image": "pixel18-panther",
+          "label": "Pixel 18 (Android 18 Developer Preview, Pixel 7 build)",
+          "set": "pixel18",
           "tested": false
         },
         {
@@ -3006,6 +3210,12 @@
           "tested": false
         },
         {
+          "image": "pixel18-panther",
+          "label": "Pixel 18 (Android 18 Developer Preview, Pixel 7 build)",
+          "set": "pixel18",
+          "tested": false
+        },
+        {
           "image": "oneui95-s948b",
           "label": "One UI 9.5, Galaxy S26 Ultra build",
           "set": "oneui95",
@@ -3129,6 +3339,12 @@
           "image": "evox17-garnet",
           "label": "Evolution X 17, Redmi Note 13 Pro build",
           "set": "evox",
+          "tested": false
+        },
+        {
+          "image": "pixel18-panther",
+          "label": "Pixel 18 (Android 18 Developer Preview, Pixel 7 build)",
+          "set": "pixel18",
           "tested": false
         },
         {
@@ -3330,6 +3546,12 @@
           "tested": false
         },
         {
+          "image": "pixel18-panther",
+          "label": "Pixel 18 (Android 18 Developer Preview, Pixel 7 build)",
+          "set": "pixel18",
+          "tested": false
+        },
+        {
           "image": "oneui95-s948b",
           "label": "One UI 9.5, Galaxy S26 Ultra build",
           "set": "oneui95",
@@ -3393,6 +3615,12 @@
           "image": "evox17-garnet",
           "label": "Evolution X 17, Redmi Note 13 Pro build",
           "set": "evox",
+          "tested": false
+        },
+        {
+          "image": "pixel18-panther",
+          "label": "Pixel 18 (Android 18 Developer Preview, Pixel 7 build)",
+          "set": "pixel18",
           "tested": false
         },
         {
@@ -3528,6 +3756,12 @@
           "tested": false
         },
         {
+          "image": "pixel18-panther",
+          "label": "Pixel 18 (Android 18 Developer Preview, Pixel 7 build)",
+          "set": "pixel18",
+          "tested": false
+        },
+        {
           "image": "oneui95-s948b",
           "label": "One UI 9.5, Galaxy S26 Ultra build",
           "set": "oneui95",
@@ -3609,6 +3843,12 @@
           "image": "evox17-garnet",
           "label": "Evolution X 17, Redmi Note 13 Pro build",
           "set": "evox",
+          "tested": false
+        },
+        {
+          "image": "pixel18-panther",
+          "label": "Pixel 18 (Android 18 Developer Preview, Pixel 7 build)",
+          "set": "pixel18",
           "tested": false
         },
         {
@@ -3732,6 +3972,12 @@
           "tested": false
         },
         {
+          "image": "pixel18-panther",
+          "label": "Pixel 18 (Android 18 Developer Preview, Pixel 7 build)",
+          "set": "pixel18",
+          "tested": false
+        },
+        {
           "image": "oneui95-s948b",
           "label": "One UI 9.5, Galaxy S26 Ultra build",
           "set": "oneui95",
@@ -3804,6 +4050,12 @@
           "tested": false
         },
         {
+          "image": "pixel18-panther",
+          "label": "Pixel 18 (Android 18 Developer Preview, Pixel 7 build)",
+          "set": "pixel18",
+          "tested": false
+        },
+        {
           "image": "oneui95-s948b",
           "label": "One UI 9.5, Galaxy S26 Ultra build",
           "set": "oneui95",
@@ -3873,6 +4125,12 @@
           "image": "evox17-garnet",
           "label": "Evolution X 17, Redmi Note 13 Pro build",
           "set": "evox",
+          "tested": false
+        },
+        {
+          "image": "pixel18-panther",
+          "label": "Pixel 18 (Android 18 Developer Preview, Pixel 7 build)",
+          "set": "pixel18",
           "tested": false
         },
         {
@@ -3972,6 +4230,12 @@
           "tested": false
         },
         {
+          "image": "pixel18-panther",
+          "label": "Pixel 18 (Android 18 Developer Preview, Pixel 7 build)",
+          "set": "pixel18",
+          "tested": false
+        },
+        {
           "image": "oneui95-s948b",
           "label": "One UI 9.5, Galaxy S26 Ultra build",
           "set": "oneui95",
@@ -4029,6 +4293,12 @@
           "image": "evox17-garnet",
           "label": "Evolution X 17, Redmi Note 13 Pro build",
           "set": "evox",
+          "tested": false
+        },
+        {
+          "image": "pixel18-panther",
+          "label": "Pixel 18 (Android 18 Developer Preview, Pixel 7 build)",
+          "set": "pixel18",
           "tested": false
         },
         {
@@ -4419,6 +4689,12 @@
           "image": "evox17-garnet",
           "label": "Evolution X 17, Redmi Note 13 Pro build",
           "set": "evox",
+          "tested": false
+        },
+        {
+          "image": "pixel18-panther",
+          "label": "Pixel 18 (Android 18 Developer Preview, Pixel 7 build)",
+          "set": "pixel18",
           "tested": false
         },
         {

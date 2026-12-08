@@ -558,17 +558,20 @@ class SystemsFragment : Fragment() {
         val pickedId = p?.let { FixActions.pickedImage(ctx, it)?.id }
         val settingUpId = prep.image?.id?.takeIf { prep.busy }
         // 0.5.27: HyperOS 4 Global has a card of its own, so the family's card leaves it out (except).
-        fun image(family: com.fahadali.oneos.core.model.SystemFamily, fallback: ImageRef, except: String? = null): ImageRef =
-            available.firstOrNull { it.family == family && it.id != except && it.id == setUpId }
-                ?: available.firstOrNull { it.family == family && it.id != except && it.id in st?.oldImages.orEmpty().values }
-                ?: rememberedImage?.takeIf { it.family == family && it.id != except && it.id == setUpId }
-                ?: available.firstOrNull { it.family == family && it.id != except } ?: fallback
+        fun image(family: com.fahadali.oneos.core.model.SystemFamily, fallback: ImageRef, vararg except: String): ImageRef =
+            available.firstOrNull { it.family == family && it.id !in except && it.id == setUpId }
+                ?: available.firstOrNull { it.family == family && it.id !in except && it.id in st?.oldImages.orEmpty().values }
+                ?: rememberedImage?.takeIf { it.family == family && it.id !in except && it.id == setUpId }
+                ?: available.firstOrNull { it.family == family && it.id !in except } ?: fallback
         val color = image(com.fahadali.oneos.core.model.SystemFamily.COLOROS, Images.FIND_N6)
         // 0.5.56: Evolution X is in the Pixel family (its data) but has a card of its own, so the Pixel card leaves it out.
-        val pixel = image(com.fahadali.oneos.core.model.SystemFamily.PIXEL, Images.PIXEL_YOGI, except = Images.ID_EVOX_GARNET)
+        // Android 18 (testing) the same: Pixel family for its data, a card of its own.
+        val pixel = image(com.fahadali.oneos.core.model.SystemFamily.PIXEL, Images.PIXEL_YOGI, Images.ID_EVOX_GARNET, Images.ID_ANDROID18_GSI, Images.ID_PIXEL18_PANTHER)
         val evox = Images.EVOX_GARNET
+        val android18 = Images.ANDROID18_GSI
+        val pixel18 = Images.PIXEL18_PANTHER
         val infinity = image(com.fahadali.oneos.core.model.SystemFamily.INFINITYX, Images.INFINITYX)
-        val hyper = image(com.fahadali.oneos.core.model.SystemFamily.HYPEROS, Images.HYPEROS_LHASA, except = Images.ID_HYPEROS_HONGKONG)
+        val hyper = image(com.fahadali.oneos.core.model.SystemFamily.HYPEROS, Images.HYPEROS_LHASA, Images.ID_HYPEROS_HONGKONG)
         val hyperGlobal = Images.HYPEROS_HONGKONG
         val nothing = image(com.fahadali.oneos.core.model.SystemFamily.NOTHING, Images.NOTHING_METROID)
         // Unofficial (2026-12-03): a profile offering both OxygenOS 16 and the Pad 4 build (the Tab S8 Ultra's tester
@@ -595,6 +598,10 @@ class SystemsFragment : Fragment() {
             CatalogEntry(pixelOs.name, pixelOs, R.drawable.os_pixelos, true).takeIf { available.any { it.id == pixelOs.id } },
             // Evolution X 17 (0.5.56, testing) with its own card and artwork, only on the phones that offer it.
             CatalogEntry(evox.name, evox, R.drawable.os_evox, true).takeIf { available.any { it.id == evox.id } },
+            // Android 18 Developer Preview (testing) with its own card (its default wallpaper), only on the phones that offer it.
+            CatalogEntry(android18.name, android18, R.drawable.os_android18, true).takeIf { available.any { it.id == android18.id } },
+            // Android 18 Developer Preview, Pixel 7 build (testing) with its own card (a Pixel wallpaper).
+            CatalogEntry(pixel18.name, pixel18, R.drawable.os_pixel18, true).takeIf { available.any { it.id == pixel18.id } },
             // One UI 9.5 (0.5.22, untested) only on the phones on One UI 9 that offer it.
             CatalogEntry(oneui.name, oneui, R.drawable.os_oneui, true).takeIf { available.any { it.id == oneui.id } },
             CatalogEntry(infinity.name, infinity, R.drawable.os_infinity, available.any { it.id == infinity.id }),
@@ -754,7 +761,7 @@ class SystemsFragment : Fragment() {
             // Always tappable: while another job runs, the tap says why (a greyed item gave no reason, 11-14).
             androidx.appcompat.widget.PopupMenu(ctx, anchor, android.view.Gravity.END).apply {
                 fun details() = menu.add(R.string.catalog_details).setOnMenuItemClickListener {
-                    AlertDialog.Builder(ctx).setTitle(image.displayName).setMessage(image.blurb + "\n\n" + image.variant.orEmpty() + "\n" + Units.bytes(image.gzBytes)).setPositiveButton(android.R.string.ok, null).show(); true
+                    AlertDialog.Builder(ctx).setTitle(image.displayName).setMessage(com.fahadali.oneos.ModelText.imageDescription(ctx, image) + "\n\n" + image.variant.orEmpty() + "\n" + Units.bytes(image.gzBytes)).setPositiveButton(android.R.string.ok, null).show(); true
                 }
                 if (features.isNotEmpty()) {
                     menu.add(R.string.system_features).setOnMenuItemClickListener {
@@ -922,7 +929,9 @@ class SystemsFragment : Fragment() {
     }
 
     private fun resizeVisibleCards(carousel: androidx.recyclerview.widget.RecyclerView) {
-        if (navigatingAway || carousel.width <= 0 || carousel.height <= 0) return
+        // 0.5.63 (A36, app language switched): posted from the layout listener, it can run after the fragment left
+        // its activity ("Fragment SystemsFragment not attached to a context" from resources in cardAspect).
+        if (!isAdded || navigatingAway || carousel.width <= 0 || carousel.height <= 0) return
         val manager = carousel.layoutManager as? androidx.recyclerview.widget.LinearLayoutManager ?: return
         val selected = snapHelper?.findSnapView(manager)?.let(manager::getPosition)
         val (width, height) = cardSize(carousel)
