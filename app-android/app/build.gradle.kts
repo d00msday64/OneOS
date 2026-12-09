@@ -224,12 +224,16 @@ val sessionScripts: Map<String, File> = linkedMapOf(
     "OneOSRcdCorners.apk" to File(repoRoot, "switcher/assets/OneOSRcdCorners.apk"),
     // Tab S9 FE (SM-X510) One UI 9.5 LCD brightness floor (switcher/overlays/tab_s9_fe_brightness).
     "OneOSTabS9FeBrightness.apk" to File(repoRoot, "switcher/assets/OneOSTabS9FeBrightness.apk"),
+    // Unofficial: DeX on the built-in screen for One UI 9.5 on a Galaxy Tab (switcher/overlays/tab_desktop).
+    "OneOSTabDesktop.apk" to File(repoRoot, "switcher/assets/OneOSTabDesktop.apk"),
     // Tab S9 FE (SM-X510) One UI 9.5 host SamsungCamera OneUiVersion compat shim (switcher/overlays/tab_s9_fe_cam_compat).
     "OneOSTabS9FeCamCompat.jar" to File(repoRoot, "switcher/assets/OneOSTabS9FeCamCompat.jar"),
     // 0.5.62: Samsung Camera OneUiVersion shims for cameras without One UI 9.5 (S26 Ultra R1853; switcher/overlays/samcam_oneui_compat).
     "samcam_oneui_compat.txt" to File(repoRoot, "switcher/assets/samcam_oneui_compat.txt"),
     "OneOSCamOneUiCompat-e5.m.jar" to File(repoRoot, "switcher/assets/OneOSCamOneUiCompat-e5.m.jar"),
     "OneOSCamOneUiCompat-f5.k.jar" to File(repoRoot, "switcher/assets/OneOSCamOneUiCompat-f5.k.jar"),
+    // Unofficial: the Tab S8 Ultra's own One UI 8 camera (x1.k) on One UI 9.5.
+    "OneOSCamOneUiCompat-x1.k.jar" to File(repoRoot, "switcher/assets/OneOSCamOneUiCompat-x1.k.jar"),
     "host_installd.txt" to File(repoRoot, "switcher/patches/host_installd.txt"),
     // 0.4.66: One UI 8.5's table, staged as host_installd.txt for SDK 36 (Android 16) images.
     "host_installd_a16.txt" to File(repoRoot, "switcher/patches/host_installd_a16.txt"),

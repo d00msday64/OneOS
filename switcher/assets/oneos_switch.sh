@@ -2027,7 +2027,7 @@ chmod 755 "$STAGE/guest_panel_fit.sh"
 
 # The guest's own build props (ro.oplus.* etc.), now that its rootfs is mounted.
 # 0.5.35: guest_start.sh and the UI activator read the adaptive refresh decision (preflight) from the guest's /data.
-rm -f "$STAGE/data/oneos_adaptive"
+rm -f "$STAGE/data/oneos_adaptive" "$STAGE/data/oneos_sf_nopin"
 # Not on a phone with an in-display fingerprint sensor (guest_prepare.sh wrote its place to data/system/oneos_udfps):
 # the A36's optical sensor captured slowly and then not at all on back-to-back touches while rendering could drop
 # to 60 Hz on the still screen (test 10, owner: "stopped recognizing after 1st attempt"); with rendering at
@@ -2045,10 +2045,23 @@ if [ "$(cat "$STAGE/adaptive_panel" 2>/dev/null)" = 1 ] && [ "${ONEOS_GUEST_ADAP
         # 0.5.56: the panel's own modes switched by the guest's DisplayManager (guest_start.sh oneos_sf_kick.sh), for the
         # systems whose framework default OneOSDefaultRefresh.apk sets (guest_prepare.sh stages it for AOSP-based
         # images: no ColorOS, HyperOS or One UI framework).
-        rm -f "$STAGE/data/oneos_dm_refresh"
-        if [ "${ONEOS_GUEST_DM_REFRESH:-1}" = 1 ] && [ -f "$STAGE/oem/overlay/OneOSDefaultRefresh.apk" ]; then
+        rm -f "$STAGE/data/oneos_dm_refresh" "$STAGE/data/oneos_sf_nopin"
+        # Unofficial (2026-12-08, Tab S8 Ultra, One UI 9.5): One UI's own Motion smoothness (Standard 60 Hz) went
+        # nowhere while SurfaceFlinger stayed pinned at 120 Hz by the backdoor (debugDisplayModeSetByBackdoor=true,
+        # DisplayManager asking 60/60), and min_refresh_rate was forced to 120 at every start. One UI's framework
+        # defaults to its panel's top rate itself, so it takes the panel too, without OneOSDefaultRefresh.apk.
+        if [ "${ONEOS_GUEST_DM_REFRESH:-1}" = 1 ] && { [ -f "$STAGE/oem/overlay/OneOSDefaultRefresh.apk" ] ||
+            { { case "${ONEOS_PROFILE:-}" in tab-s8|tab-s8-*) true ;; *) false ;; esac; } && grep -q '^ro.build.version.oneui=' "$STAGE/rootfs/system/build.prop" 2>/dev/null; }; }; then
             : > "$STAGE/data/oneos_dm_refresh"
             echo "Adaptive refresh: the panel switched by the guest's DisplayManager (its Screen refresh rate settings)"
+            # Unofficial (pad8test14, Tab S8 Ultra One UI 9.5): this SurfaceFlinger keeps the backdoor pin when the
+            # release call fails ("pin released ... Invalid argument", debugDisplayModeSetByBackdoor still true), so
+            # Standard stayed at 120 Hz. No pin at all here (oneos_sf_kick.sh reads the marker); the tablet's
+            # oneos_vrr_kick.sh re-sends the mode when the panel lags after the screen comes on.
+            if { case "${ONEOS_PROFILE:-}" in tab-s8|tab-s8-*) true ;; *) false ;; esac; } && grep -q '^ro.build.version.oneui=' "$STAGE/rootfs/system/build.prop" 2>/dev/null; then
+                : > "$STAGE/data/oneos_sf_nopin"
+                echo "Adaptive refresh: no SurfaceFlinger pin (One UI on the Tab S8 Ultra)"
+            fi
         fi
     fi
 fi
@@ -3767,6 +3780,23 @@ while true; do
             if [ $GUEST_ONEUI = 1 ] && [ \"${ONEOS_GUEST_OMC_SETUP:-0}\" != 1 ]; then
                 $BB nsenter -t \$PID -m /system/bin/sh /data/oneos_genv.sh /system/bin/pm disable com.samsung.android.app.omcagent/com.samsung.android.app.omcagent.rna.ui.SUWActivity 2>/dev/null | grep -q disabled &&
                     echo '[UI Activator] One UI: the OMC agent setup screen off (no carrier files for this SKU in the image)'
+            fi
+            # Unofficial (2026-12-09, Tab S8 Ultra One UI 9.5): (1) Samsung's firmware update client offered the
+            # tablet's own One UI 8 OTA inside the guest (it reports the tablet's build); installing it would flash the
+            # real tablet. Off, once per stage. (2) One UI Home's DeX tile opens DeX on the built-in screen only when
+            # system quick_panel_button is set (DesktopModeTile: else wireless DeX on a tablet); set when unset.
+            if [ $GUEST_ONEUI = 1 ] && { case \"${ONEOS_PROFILE:-}\" in tab-s8|tab-s8-*) true ;; *) false ;; esac; }; then
+                if [ \"${ONEOS_GUEST_FOTA:-0}\" != 1 ] && [ ! -e $STAGE/data/.oneos_fota_off ]; then
+                    for fp in com.wssyncmldm com.sec.android.soagent; do
+                        $BB nsenter -t \$PID -m /system/bin/sh /data/oneos_genv.sh /system/bin/pm disable-user --user 0 \$fp >/dev/null 2>&1
+                    done
+                    : > $STAGE/data/.oneos_fota_off
+                    echo '[UI Activator] One UI: Samsung software update off in the guest (it offered the firmware of the tablet itself)'
+                fi
+                if [ \"\$($BB nsenter -t \$PID -m /system/bin/sh /data/oneos_genv.sh /system/bin/settings get system quick_panel_button 2>/dev/null)\" = null ]; then
+                    $BB nsenter -t \$PID -m /system/bin/sh /data/oneos_genv.sh /system/bin/settings put system quick_panel_button 1 >/dev/null 2>&1 &&
+                        echo '[UI Activator] One UI: DeX tile set to DeX on the built-in screen (quick_panel_button 1)'
+                fi
             fi
             # The camera hole for the size the guest runs the panel at
             # (guest_panel_fit.sh, see where the switch writes it): the switch

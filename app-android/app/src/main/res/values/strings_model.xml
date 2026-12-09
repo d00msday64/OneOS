@@ -33,7 +33,7 @@
     <string name="profile_note_profile_fold4_issues_detail">OxygenOS 16 boots on Galaxy Z Fold4 with known limitations: camera does not work, cover screen is dim with fixed brightness, and the phone runs warm.</string>
     <string name="profile_note_profile_tablet_title">First runs on a Galaxy Tab</string>
     <string name="profile_note_profile_tablet_detail">Galaxy Tabs are new to OneOS (testing): ColorOS 17 for tablets has not run on one yet. The screen, sound, S Pen or keyboard cover may not work; if the screen stays black, OneOS returns to One UI by itself. Share the session logs afterwards.</string>
-    <string name="profile_note_profile_tab_s8_ultra_title">First runs on a Galaxy Tab S8 Ultra</string>
+    <string name="profile_note_profile_tab_s8_ultra_title">First runs on a Galaxy Tab S8</string>
     <string name="profile_note_profile_tab_s8_ultra_detail">OxygenOS 16 has not run on a Galaxy Tab yet: it is a OnePlus phone build shown in the tablet layout. The screen, rotation, sound, S Pen or keyboard cover may not work; if the screen stays black, OneOS returns to One UI by itself. Share the session logs afterwards.</string>
     <string name="profile_note_expect_no_start_ack">I understand %1$s will most likely not start on this phone, and I\'ll share the session logs after</string>
 </resources>

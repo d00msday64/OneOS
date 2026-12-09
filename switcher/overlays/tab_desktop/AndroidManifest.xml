@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Unofficial (2026-12-08, Tab S8 Ultra, One UI 9.5): DeX on the tablet's own screen. The S26 Ultra's framework
+     says its built-in display cannot host desktops (WMShell: "triggerTask's display doesn't support desktop mode"),
+     so One UI 9.5 offered only wireless DeX. The tablet's One UI 8 sets both values below to true (cmd overlay
+     lookup). A static product RRO for One UI 9.5 on a Galaxy Tab (guest_prepare.sh, ONEUI95_TAB); built by hand
+     with aapt2 like tab_s9_fe_brightness, checked in as switcher/assets/OneOSTabDesktop.apk. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="oneos.overlay.tab.desktop">
+    <application android:hasCode="false"/>
+    <overlay android:targetPackage="android"
+        android:isStatic="true"
+        android:priority="101"/>
+</manifest>

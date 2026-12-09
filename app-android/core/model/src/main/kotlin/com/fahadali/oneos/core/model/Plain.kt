@@ -285,7 +285,7 @@ object Plain {
                 FixAction.NONE,
             )
             Profiles.ID_NOTE_TAB_S8_ULTRA -> m(
-                "First runs on a Galaxy Tab S8 Ultra",
+                "First runs on a Galaxy Tab S8",
                 "$system hasn't run on this tablet yet. If the screen stays black, One UI comes back by itself. " +
                     "Then share the session logs.",
                 FixAction.NONE,

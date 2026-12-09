@@ -578,6 +578,11 @@ case "${ONEOS_PROFILE:-}:$(getprop ro.product.model)" in
 esac
 ONEUI95_TAB_S9_FE=0
 [ "$ONEUI95_IMAGE" = 1 ] && [ "$TAB_S9_FE_HOST" = 1 ] && ONEUI95_TAB_S9_FE=1
+# Unofficial: One UI 9.5 on the Tab S8 Ultra with the camera on (One UI 8's camera codes, A16_CAMERA above):
+# the tablet's own Samsung Camera, through the Tab S9 FE's host-camera binding.
+ONEUI95_TAB_S8U=0
+[ "$ONEUI95_IMAGE" = 1 ] && { case "${ONEOS_PROFILE:-}" in tab-s8|tab-s8-*) true ;; *) false ;; esac; } && { [ "$A17_ON_A16" != 1 ] || [ "$A16_CAMERA" = 1 ]; } &&
+    ONEUI95_TAB_S8U=1
 TAB_HOST=0
 case "${ONEOS_PROFILE:-}:$(getprop ro.product.model)" in
     tab-*:*|*:SM-X*) TAB_HOST=1 ;;
@@ -2024,7 +2029,27 @@ if { [ -d /system_ext/apex ] && [ -d "$GUEST_SYSTEM_EXT" ]; } || [ $INJ = 1 ] ||
             $BB chcon u:object_r:hwservicemanager_exec:s0 "$OV/up/bin/hwservicemanager" 2>/dev/null || true
         fi
         TAB_CAM_COMPAT=0
-        if [ "$ONEUI95_TAB_S9_FE" = 1 ] && [ "${ONEOS_ONEUI_HOST_CAMERA:-1}" = 1 ] &&
+        # Unofficial (2026-12-08, Tab S8 Ultra on One UI 8, One UI 9.5): the S26 Ultra's Samsung Camera on this
+        # tablet's sensors got preview frames from the HAL but died in its own UI setup (QuickSettingView: null
+        # jb.c0, every start). The tablet's own camera runs instead, as on the Tab S9 FE below; its OneUiVersion
+        # enum (x1.k, ends at V8_0) gets the shim scripts/build-samcam-oneui-compat.sh builds for it
+        # (samcam_oneui_compat.txt by the APK's sha256), staged under the Tab S9 FE jar's name so the binding
+        # below is shared. ONEOS_ONEUI_HOST_CAMERA=0 keeps the image's camera.
+        if [ "$ONEUI95_TAB_S8U" = 1 ] && [ "${ONEOS_ONEUI_HOST_CAMERA:-1}" = 1 ] &&
+           [ -f /system/priv-app/SamsungCamera/SamsungCamera.apk ] && [ -f "$STAGE/samcam_oneui_compat.txt" ]; then
+            s8u_sum=$(sha256sum /system/priv-app/SamsungCamera/SamsungCamera.apk 2>/dev/null | cut -d' ' -f1)
+            s8u_cls=$(awk -v h="$s8u_sum" '$1 == h { print $2; exit }' "$STAGE/samcam_oneui_compat.txt")
+            if [ -n "$s8u_sum" ] && [ -n "$s8u_cls" ] && [ -f "$STAGE/OneOSCamOneUiCompat-$s8u_cls.jar" ] &&
+               [ ! -L "$STAGE/OneOSCamOneUiCompat-$s8u_cls.jar" ] && mkdir -p "$OV/up/framework" &&
+               cp "$STAGE/OneOSCamOneUiCompat-$s8u_cls.jar" "$OV/up/framework/OneOSTabS9FeCamCompat.jar" &&
+               chmod 755 "$OV/up" "$OV/up/framework" && chmod 644 "$OV/up/framework/OneOSTabS9FeCamCompat.jar"; then
+                $BB chcon u:object_r:system_file:s0 "$OV/up/framework" "$OV/up/framework/OneOSTabS9FeCamCompat.jar" 2>/dev/null || true
+                TAB_CAM_COMPAT=1
+                echo "Camera: Tab S8 Ultra's own camera, OneUiVersion shim $s8u_cls staged in $GUEST_SYSTEM_EXT/framework"
+            else
+                echo "Camera: Tab S8 Ultra's own camera not used (no shim for its SamsungCamera.apk ${s8u_sum:-unreadable})"
+            fi
+        elif [ "$ONEUI95_TAB_S9_FE" = 1 ] && [ "${ONEOS_ONEUI_HOST_CAMERA:-1}" = 1 ] &&
            [ -f "$STAGE/OneOSTabS9FeCamCompat.jar" ] && [ ! -L "$STAGE/OneOSTabS9FeCamCompat.jar" ] &&
            [ -f /system/priv-app/SamsungCamera/SamsungCamera.apk ] &&
            grep -aq 'Lc5/m;' /system/priv-app/SamsungCamera/SamsungCamera.apk 2>/dev/null; then
@@ -2155,6 +2180,39 @@ if { [ -d /system_ext/apex ] && [ -d "$GUEST_SYSTEM_EXT" ]; } || [ $INJ = 1 ] ||
                     fi
                     [ $utok = 1 ] && echo "OneOS app: user-type entry bound into system_ext/etc/sysconfig (no overlayfs)" ||
                         echo "!!! OneOS app: could not bind its user-type entry; One UI's package manager may leave it out"
+                fi
+                # Unofficial (2026-12-09, Tab S8 Ultra pad8test15): vndk_fragment's file was only in the overlay's
+                # layer, so One UI 9.5 failed verifyBuildAtBoot ("Vndk version 32 is not supported ... []") and
+                # showed "There's an internal problem with your device" at every start. Bound in like the rest.
+                VNF="$OV/up/etc/vintf/manifest/oneos-vendor-ndk.xml"
+                if [ -f "$VNF" ] && [ -d "$GUEST_SYSTEM_EXT/etc" ] && [ ! -e "$GUEST_SYSTEM_EXT/etc/vintf/manifest/oneos-vendor-ndk.xml" ]; then
+                    vnok=0
+                    if [ -d "$GUEST_SYSTEM_EXT/etc/vintf/manifest" ]; then
+                        farm_dir "$GUEST_SYSTEM_EXT/etc/vintf/manifest" "$STAGE/sysext_vintfm_farm" oneos-vendor-ndk.xml &&
+                            $BB mount --bind "$VNF" "$GUEST_SYSTEM_EXT/etc/vintf/manifest/oneos-vendor-ndk.xml" && vnok=1
+                    elif [ -d "$GUEST_SYSTEM_EXT/etc/vintf" ]; then
+                        farm_dir "$GUEST_SYSTEM_EXT/etc/vintf" "$STAGE/sysext_vintf_farm" manifest/ &&
+                            $BB mount --bind "$OV/up/etc/vintf/manifest" "$GUEST_SYSTEM_EXT/etc/vintf/manifest" && vnok=1
+                    else
+                        farm_dir "$GUEST_SYSTEM_EXT/etc" "$STAGE/sysext_etcv_farm" vintf/ &&
+                            $BB mount --bind "$OV/up/etc/vintf" "$GUEST_SYSTEM_EXT/etc/vintf" && vnok=1
+                    fi
+                    [ $vnok = 1 ] && echo "VINTF: vendor-ndk fragment bound into system_ext/etc/vintf/manifest (no overlayfs)" ||
+                        echo "!!! VINTF: could not bind the vendor-ndk fragment; the guest may warn of an internal problem"
+                fi
+                # Unofficial (2026-12-08, Tab S8 Ultra pad8test14: "Camera: ... shim staged" but the jar was never in
+                # the guest, so the host camera was not bound): the camera's OneUiVersion shim from the overlay's
+                # layer, bound into a copy of system_ext/framework the same way.
+                TCJ="$OV/up/framework/OneOSTabS9FeCamCompat.jar"
+                if [ "${TAB_CAM_COMPAT:-0}" = 1 ] && [ -f "$TCJ" ] && [ -d "$GUEST_SYSTEM_EXT/framework" ] &&
+                   [ ! -e "$GUEST_SYSTEM_EXT/framework/OneOSTabS9FeCamCompat.jar" ]; then
+                    if farm_dir "$GUEST_SYSTEM_EXT/framework" "$STAGE/sysext_framework_farm" OneOSTabS9FeCamCompat.jar &&
+                       $BB mount --bind "$TCJ" "$GUEST_SYSTEM_EXT/framework/OneOSTabS9FeCamCompat.jar"; then
+                        echo "Camera: OneUiVersion shim bound into system_ext/framework (no overlayfs)"
+                    else
+                        TAB_CAM_COMPAT=0
+                        echo "!!! Camera: could not bind the OneUiVersion shim; the image's camera stays"
+                    fi
                 fi
                 # Nothing OS 5 on One UI 8 (pull request #416, ItsJustJoshDev, tested on the S22 S901E): Samsung IMS's
                 # mount points the same way, each in a bound copy of its folder (only names the image lacks), then
@@ -2649,6 +2707,27 @@ if [ "$ONEUI95_TAB_S9_FE" = 1 ] && [ "${ONEOS_GUEST_TAB_S9_FE_BRIGHTNESS:-1}" = 
             echo "One UI 9.5: mounted Tab S9 FE LCD brightness RRO in product/overlay (OneOSTabS9FeBrightness.apk)"
         else
             echo "!!! One UI 9.5: Tab S9 FE LCD brightness RRO could not be mounted"
+        fi
+    fi
+fi
+# Unofficial (2026-12-08, Tab S8 Ultra): DeX on the tablet's own screen (switcher/overlays/tab_desktop). The S26
+# Ultra's framework keeps desktops off its built-in display, so One UI 9.5 offered only wireless DeX; One UI on
+# the tablet has config_isDesktopModeSupported and config_canInternalDisplayHostDesktops true. Same product RRO
+# pattern as above, its own tmpfs layer. ONEOS_GUEST_TAB_DESKTOP=0 leaves it out.
+if [ "$ONEUI95_TAB" = 1 ] && [ "${ONEOS_GUEST_TAB_DESKTOP:-1}" = 1 ]; then
+    product_overlay="$GUEST_PRODUCT/overlay"
+    td_rro="$STAGE/OneOSTabDesktop.apk"
+    # No overlayfs (pad8test14 on the Tab S8 Ultra: "Operation not supported" on product/overlay): the APK bound
+    # into a copy of product/overlay's top level (farm_dir), which works on every kernel.
+    if [ -s "$td_rro" ] && [ ! -L "$td_rro" ] && [ -d "$product_overlay" ] && [ ! -L "$product_overlay" ] &&
+       [ ! -e "$product_overlay/OneOSTabDesktop.apk" ]; then
+        chmod 644 "$td_rro"; $BB chcon u:object_r:system_file:s0 "$td_rro" 2>/dev/null || true
+        if farm_dir "$product_overlay" "$STAGE/product_overlay_farm" OneOSTabDesktop.apk &&
+           $BB mount --bind "$td_rro" "$product_overlay/OneOSTabDesktop.apk"; then
+            $BB mount -o remount,bind,ro "$product_overlay/OneOSTabDesktop.apk" 2>/dev/null || true
+            echo "One UI 9.5: tablet desktop-mode RRO bound into product/overlay (OneOSTabDesktop.apk: DeX on the built-in screen)"
+        else
+            echo "!!! One UI 9.5: tablet desktop-mode RRO could not be mounted"
         fi
     fi
 fi
@@ -11001,7 +11080,7 @@ fi
 # read-only over the image's; its data cleared once when the camera changes, as below.
 # ONEOS_ONEUI_HOST_CAMERA=0 keeps the A36's on these phones too.
 HCAM_DIR=/system/priv-app/SamsungCamera
-if [ "$A17_ON_A16" != 1 ] && [ "$ONEUI95_TAB_S9_FE" = 1 ] && [ "${TAB_CAM_COMPAT:-0}" = 1 ] && [ "${ONEOS_ONEUI_HOST_CAMERA:-1}" = 1 ] &&
+if { { [ "$A17_ON_A16" != 1 ] && [ "$ONEUI95_TAB_S9_FE" = 1 ]; } || [ "$ONEUI95_TAB_S8U" = 1 ]; } && [ "${TAB_CAM_COMPAT:-0}" = 1 ] && [ "${ONEOS_ONEUI_HOST_CAMERA:-1}" = 1 ] &&
    [ -d "$OAC_DST" ] && [ ! -L "$OAC_DST" ] && [ -f "$HCAM_DIR/SamsungCamera.apk" ] && [ ! -L "$HCAM_DIR/SamsungCamera.apk" ] &&
    [ -f "$GUEST_SYSTEM_EXT/framework/OneOSTabS9FeCamCompat.jar" ] &&
    [ -f "$ROOTFS/system/etc/permissions/worker_wrapper_compat.xml" ] && [ ! -L "$ROOTFS/system/etc/permissions/worker_wrapper_compat.xml" ]; then
@@ -11155,7 +11234,7 @@ if [ "$A17_ON_A16" != 1 ] && [ "$ONEUI95_TAB_S9_FE" = 1 ] && [ "${TAB_CAM_COMPAT
                 echo "$OAC_ID" > "$STAGE/data/oneos_camera_variant"
                 echo "Camera: the camera's data cleared (another camera than last session)"
             fi
-            echo "Camera: Tab S9 FE host SamsungCamera.apk + OneOSTabS9FeCamCompat.jar bound ($(ls "$TFC_DIR/lib/arm64" 2>/dev/null | wc -l) extra host libs)"
+            echo "Camera: host SamsungCamera.apk ($ONEOS_PROFILE) + OneOSTabS9FeCamCompat.jar bound ($(ls "$TFC_DIR/lib/arm64" 2>/dev/null | wc -l) extra host libs)"
         else
             $BB umount -l "$OAC_DST" 2>/dev/null
             $BB umount -l "$ROOTFS/system/etc/permissions/worker_wrapper_compat.xml" 2>/dev/null

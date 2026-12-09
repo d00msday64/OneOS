@@ -16,6 +16,70 @@
   </a>
 </p>
 
+## This fork: OneOS for the Galaxy Tab S8 family
+
+> [!IMPORTANT]
+> This is an **unofficial fork** of [fahadalijaved/OneOS](https://github.com/fahadalijaved/OneOS). It
+> adds support for the Galaxy Tab S8 tablets on One UI 8 (Android 16). It is not made or supported by
+> the OneOS project; please report problems with this fork here, not upstream. The warning further
+> down applies in full.
+
+### Supported systems
+
+| System | Image | Status on the Tab S8 Ultra 5G |
+|---|---|---|
+| **ColorOS 17 for tablets** | OnePlus Pad 4 build, setup `oxygen17pad-a16` | Works: screen, brightness, Wi-Fi, Bluetooth, sound, touch and S Pen, cameras, 60/120 Hz, two-pane Settings. Open: online-only themes, some first-run lag. |
+| **One UI 9.5** | Galaxy S26 Ultra build, setup `oneui95-a16` | Works: Wi-Fi, Bluetooth, 5G data and calls, sound, S Pen and hover, keyboard cover, cameras (the tablet's own Samsung Camera), 60/120 Hz, brightness and AOD, GPS, Play Store, rotation, DeX on the tablet's own screen and wireless DeX. Not working: fingerprint enrollment, split screen with 3 apps (2 only), Air command settings. |
+| OxygenOS 16 | upstream's choice for this tablet | Offered, not tested here. |
+
+Switching back to One UI 8 works cleanly from both systems.
+
+### Supported devices
+
+All Tab S8 models use the same chip (Snapdragon 8 Gen 1, SM8450) and get the same systems.
+
+| Device | Model | Status |
+|---|---|---|
+| Galaxy Tab S8 Ultra 5G | SM-X906 | **Tested** |
+| Galaxy Tab S8 Ultra (Wi-Fi) | SM-X900 | Enabled, not tested |
+| Galaxy Tab S8+ 5G | SM-X806 | Enabled, not tested |
+| Galaxy Tab S8+ (Wi-Fi) | SM-X800 | Enabled, not tested |
+| Galaxy Tab S8 5G | SM-X706 | Enabled, not tested |
+| Galaxy Tab S8 (Wi-Fi) | SM-X700 | Enabled, not tested |
+
+Requirements: One UI 8, an unlocked bootloader and KernelSU root. US carrier models with a locked
+bootloader can't be used. There is no Tab S8 FE; the Tab S9 FE models are in upstream's own list.
+
+On the untested models, expect differences until someone reports logs. In particular, the One UI 9.5
+camera fix needs each model's camera app to be known (`switcher/assets/samcam_oneui_compat.txt`); on a
+model that isn't listed yet, the cameras in One UI 9.5 likely won't work.
+
+### What this fork changes
+
+- Tab S8 device profiles, and the systems above on One UI 8 (Android 16 host).
+- **No overlayfs on this kernel:** files OneOS adds to the guest's system are bind-mounted
+  instead. This makes the camera shim, DeX and the VINTF fragment work, and removes the
+  "There's an internal problem with your device" message.
+- **One UI 9.5:** 60 Hz works (no SurfaceFlinger refresh pin), the tablet's own Samsung Camera is used
+  with a OneUiVersion shim, DeX on the built-in screen is enabled (desktop-mode overlay +
+  `quick_panel_button`), and Samsung's software update is turned off inside the guest, because it
+  offered the tablet's real firmware.
+- **ColorOS 17 Pad:** brightness bridge, adaptive refresh, app-feature import, tablet launcher layout,
+  two-pane Settings.
+
+### Building
+
+The tester build that offers these systems, from `app-android/` (Java 21, Android SDK):
+
+```sh
+./gradlew :app:assembleFullDebug -Poneos.series=s25 -Poneos.a17OnA16=true -Poneos.colorOsOnA16=true \
+    -Poneos.a17OnA16Suffix=tabs8 -Poneos.packLocal=true -Poneos.extraSets=oxygen17pad-a16,oneui95-a16
+```
+
+The rest of this README is upstream's.
+
+---
+
 OneOS runs a second Android system next to One UI on a rooted Samsung Galaxy
 and switches between the two without flashing anything. One UI stays
 installed; the other system lives in a folder on the phone and starts on One

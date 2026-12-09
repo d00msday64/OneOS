@@ -4762,8 +4762,98 @@
     {
       "id": "tab-s8-ultra-5g",
       "label": "Galaxy Tab S8 Ultra 5G",
-      "model": "SM-X906B",
+      "model": "SM-X906",
       "codename": "gts8u",
+      "chip": "SM8450",
+      "form": "bar",
+      "enabled": true,
+      "disabledReason": null,
+      "systems": [
+        {
+          "image": "oxygenos16-cph2745",
+          "label": "OxygenOS 16, OnePlus CPH2745 build",
+          "set": "oxygen16",
+          "tested": false
+        }
+      ]
+    },
+    {
+      "id": "tab-s8-ultra",
+      "label": "Galaxy Tab S8 Ultra",
+      "model": "SM-X900",
+      "codename": "gts8uwifi",
+      "chip": "SM8450",
+      "form": "bar",
+      "enabled": true,
+      "disabledReason": null,
+      "systems": [
+        {
+          "image": "oxygenos16-cph2745",
+          "label": "OxygenOS 16, OnePlus CPH2745 build",
+          "set": "oxygen16",
+          "tested": false
+        }
+      ]
+    },
+    {
+      "id": "tab-s8-plus",
+      "label": "Galaxy Tab S8+",
+      "model": "SM-X800",
+      "codename": "gts8pwifi",
+      "chip": "SM8450",
+      "form": "bar",
+      "enabled": true,
+      "disabledReason": null,
+      "systems": [
+        {
+          "image": "oxygenos16-cph2745",
+          "label": "OxygenOS 16, OnePlus CPH2745 build",
+          "set": "oxygen16",
+          "tested": false
+        }
+      ]
+    },
+    {
+      "id": "tab-s8-plus-5g",
+      "label": "Galaxy Tab S8+ 5G",
+      "model": "SM-X806",
+      "codename": "gts8p",
+      "chip": "SM8450",
+      "form": "bar",
+      "enabled": true,
+      "disabledReason": null,
+      "systems": [
+        {
+          "image": "oxygenos16-cph2745",
+          "label": "OxygenOS 16, OnePlus CPH2745 build",
+          "set": "oxygen16",
+          "tested": false
+        }
+      ]
+    },
+    {
+      "id": "tab-s8",
+      "label": "Galaxy Tab S8",
+      "model": "SM-X700",
+      "codename": "gts8wifi",
+      "chip": "SM8450",
+      "form": "bar",
+      "enabled": true,
+      "disabledReason": null,
+      "systems": [
+        {
+          "image": "oxygenos16-cph2745",
+          "label": "OxygenOS 16, OnePlus CPH2745 build",
+          "set": "oxygen16",
+          "tested": false
+        }
+      ]
+    },
+    {
+      "id": "tab-s8-5g",
+      "label": "Galaxy Tab S8 5G",
+      "model": "SM-X706",
+      "codename": "gts8",
       "chip": "SM8450",
       "form": "bar",
       "enabled": true,

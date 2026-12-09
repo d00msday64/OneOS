@@ -160,7 +160,7 @@ object SessionEnv {
         out.putAll(form)
         // Unofficial (2026-12-03): the Tab S8 Ultra on the Pad image needs windowmode.compact for Settings' two panes;
         // guest_prepare.sh adds it only if the image declares it (the OnePlus Pad 4's does). Same as oneos_root.sh.
-        if (profile.id == Profiles.ID_TAB_S8_ULTRA_5G) out["ONEOS_GUEST_COMPACT_WINDOW"] = "1"
+        if (profile.id in Profiles.TAB_S8_IDS) out["ONEOS_GUEST_COMPACT_WINDOW"] = "1"
         out[HIDE_GMS] = "0"
         out[HEAT_CAP] = "1"
         out[SEC_IMS] = "0"

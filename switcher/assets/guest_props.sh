@@ -696,7 +696,7 @@ add)
     # drawer fell back to a narrow layout whose category boxes (243 px) cut off their icons (spaced for ~574 px). The
     # Pad 4's own value for the session, through the override list (remove puts One UI's back before its
     # system_server reads it). ONEOS_GUEST_FIRST_API=0 leaves One UI's value.
-    if [ "$GUEST_OPLUS" = 1 ] && [ "${ONEOS_GUEST_FORM:-fold}" = tablet ] && [ "${ONEOS_PROFILE:-}" = tab-s8-ultra-5g ] &&
+    if [ "$GUEST_OPLUS" = 1 ] && [ "${ONEOS_GUEST_FORM:-fold}" = tablet ] && { case "${ONEOS_PROFILE:-}" in tab-s8|tab-s8-*) true ;; *) false ;; esac; } &&
        [ "${ONEOS_GUEST_FIRST_API:-1}" = 1 ] && grep -q '"image": "oxygenos17-opd2514"' "$STAGE/.oneos_stage" 2>/dev/null; then
         FA=ro.product.first_api_level
         fav=$(getprop "$FA")

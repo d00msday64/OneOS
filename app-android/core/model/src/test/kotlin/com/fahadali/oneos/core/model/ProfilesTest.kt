@@ -12,8 +12,13 @@ class ProfilesTest {
     fun tabS8Ultra5gOffersOxygen16InTabletForm() {
         val profile = Profiles.TAB_S8_ULTRA_5G
         assertEquals(profile, Profiles.resolve("SM-X906B", "gts8u", "SM8450").profile)
-        assertNull(Profiles.resolve("SM-X900", "gts8uwifi", "SM8450").profile)
-        assertNull(Profiles.resolve("SM-X906N", "gts8u", "SM8450").profile)
+        assertEquals(Profiles.TAB_S8_ULTRA, Profiles.resolve("SM-X900", "gts8uwifi", "SM8450").profile)
+        assertEquals(profile, Profiles.resolve("SM-X906N", "gts8u", "SM8450").profile)
+        assertEquals(Profiles.TAB_S8, Profiles.resolve("SM-X700", "gts8wifi", "SM8450").profile)
+        assertEquals(Profiles.TAB_S8_5G, Profiles.resolve("SM-X706B", "gts8", "SM8450").profile)
+        assertEquals(Profiles.TAB_S8_PLUS, Profiles.resolve("SM-X800", "gts8pwifi", "SM8450").profile)
+        assertEquals(Profiles.TAB_S8_PLUS_5G, Profiles.resolve("SM-X806B", "gts8p", "SM8450").profile)
+        for (t in Profiles.TAB_S8_FAMILY) assertEquals(t.id, listOf(profile.choices, profile.notes, profile.form), listOf(t.choices, t.notes, t.form))
         assertNull(Profiles.resolve("SM-X906B", "gts8uwifi", "SM8450").profile)
         assertNull(Profiles.resolve("SM-X906B", "gts8u", "SM8550").profile)
         assertEquals(listOf(ImageChoice(Images.ID_OXYGEN16, PackageSets.ID_OXYGEN16, tested = false)), profile.choices)
@@ -395,8 +400,8 @@ class ProfilesTest {
                 // 0.5.51: the au Galaxy S25 (SCG31).
                 Profiles.S_8750_JP,
                 // 0.5.57: the au S22 (SCG13), the docomo S22 (SC-51C) and S22 Ultra (SC-52C).
-                Profiles.S_8450_JP, Profiles.S_8450_DCM, Profiles.S_ULTRA_8450_DCM, Profiles.TAB_S8_ULTRA_5G,
-            ),
+                Profiles.S_8450_JP, Profiles.S_8450_DCM, Profiles.S_ULTRA_8450_DCM,
+            ) + Profiles.TAB_S8_FAMILY,
             Profiles.BUILT_IN,
         )
         assertEquals(
@@ -542,7 +547,7 @@ class ProfilesTest {
         assertEquals(listOf(Profiles.TAB_S11_ULTRA.choices, Profiles.TAB_S11_ULTRA.notes), listOf(Profiles.TAB_S11_ULTRA_5G.choices, Profiles.TAB_S11_ULTRA_5G.notes))
         assertTrue(Profiles.TAB_S11_ULTRA_5G in Profiles.TABLETS)
         assertEquals(listOf(Profiles.TAB_S11.choices, Profiles.TAB_S11.notes), listOf(Profiles.TAB_S11_ULTRA.choices, Profiles.TAB_S11_ULTRA.notes))
-        for (t in Profiles.TABLETS - Profiles.TAB_S8_ULTRA_5G) {
+        for (t in Profiles.TABLETS - Profiles.TAB_S8_FAMILY.toSet()) {
             assertEquals(t.id, listOf(Images.ID_OXYGEN17_PAD, Images.ID_ONEUI95), t.choices.map { it.imageId })
         }
         // Owner (2026-11-25): the tablet system and One UI 9.5 only.

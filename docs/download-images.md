@@ -406,7 +406,12 @@ Downloads: each system's own link below (the SourceForge mirror, resumable); all
   - Galaxy S22 (au) (SCG13, SM8450), not tested yet
   - Galaxy S22 (docomo) (SC-51C, SM8450), not tested yet
   - Galaxy S22 Ultra (docomo) (SC-52C, SM8450), not tested yet
-  - Galaxy Tab S8 Ultra 5G (SM-X906B, SM8450), not tested yet
+  - Galaxy Tab S8 Ultra 5G (SM-X906, SM8450), not tested yet
+  - Galaxy Tab S8 Ultra (SM-X900, SM8450), not tested yet
+  - Galaxy Tab S8+ (SM-X800, SM8450), not tested yet
+  - Galaxy Tab S8+ 5G (SM-X806, SM8450), not tested yet
+  - Galaxy Tab S8 (SM-X700, SM8450), not tested yet
+  - Galaxy Tab S8 5G (SM-X706, SM8450), not tested yet
 
 ## ColorOS 17, OnePlus Pad 4 build
 

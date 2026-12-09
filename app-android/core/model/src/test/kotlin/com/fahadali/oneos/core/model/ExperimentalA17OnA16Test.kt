@@ -70,7 +70,7 @@ class ExperimentalA17OnA16Test {
                     if (it.imageId == Images.ID_ONEUI95 && it.packageSetId == PackageSets.ID_ONEUI95) it.copy(packageSetId = PackageSets.ID_ONEUI95_A16) else it
                 }, test.choices)
                 assertEquals(stable.id, stable.copy(choices = test.choices), test)
-            } else if (!stable.enabled || stable.choice(Images.ID_ONEUI95) != null || (stable in Profiles.TABLETS && stable.id != Profiles.ID_TAB_S8_ULTRA_5G)) {
+            } else if (!stable.enabled || stable.choice(Images.ID_ONEUI95) != null || (stable in Profiles.TABLETS && stable.id !in Profiles.TAB_S8_IDS)) {
                 // 0.5.41: a Galaxy Tab keeps its one tablet system (unofficial: not the Tab S8 Ultra, held on One UI 8).
                 assertSame(stable.id, stable, test)
             } else {

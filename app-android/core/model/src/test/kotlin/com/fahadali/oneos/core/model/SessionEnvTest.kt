@@ -96,7 +96,7 @@ class SessionEnvTest {
             assertEquals(p.id, "tablet", v["ONEOS_GUEST_FORM"])
             // Unofficial (2026-12-03): the Tab S8 Ultra turns windowmode.compact on (Settings' two panes on the Pad image).
             val want = LinkedHashMap(SessionEnv.TABLET_FORM)
-            if (p.id == Profiles.ID_TAB_S8_ULTRA_5G) want["ONEOS_GUEST_COMPACT_WINDOW"] = "1"
+            if (p.id in Profiles.TAB_S8_IDS) want["ONEOS_GUEST_COMPACT_WINDOW"] = "1"
             assertEquals(want, v.filterKeys { it in SessionEnv.TABLET_FORM })
             assertEquals(emptyList<String>(), SessionEnv.validate(SessionEnv.generate(p)))
         }

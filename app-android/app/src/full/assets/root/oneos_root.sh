@@ -164,7 +164,7 @@ INSTALLD_OK_36="a7c17883707d9b0b85e3f75f6d83cb4522ba1d120026d29308b69da968945977
 INSTALLD_SHA_95=86a30991dbd5d91aeda1726ec860b12a2d057dd7b9ca3872f32376478078a23c
 RUNTIME_CODES="# installd and IOemNetd codes read on the phone at runtime (OneOSInstalldCodes, OneOSOemNetdCodes): One UI 9.0 and 9.5 phones"
 # Session scripts from switcher/assets plus the expected installd table.
-SCRIPTS="guest_runtime.sh guest_root guest_zygiskd guest_zygisk_ptrace guest_zygisk.so guest_vector.bundle guest_manager.apk oneos_switch.sh boot_status.sh OneOSBootStatus.dex oneos_boot_icon.png guest_prepare.sh guest_start.sh guest_props.sh return_to_oneui.sh libsec-ril-patch.sh check_host_apex.sh bridges.sh fold8_coloros.sh OneOSFold8Geometry.dex fold8_pixel.sh guest_google.sh zygote_exec OneOSEdmStub.dex oneos_btaudio oneos_essential_key oneos_bpf_ringbuf OneOSOverlayDimen.dex OneOSAmbientTrigger.dex OneOSPixelCorners.apk OneOSEvoxCorners.apk OneOSPixel18Corners.apk OneOSGsi18Corners.apk OneOSPixel18Display.apk OneOSDefaultRefresh.apk OneOSHyperDoze.apk OneOSMicTile.apk oneos_devices.tsv oneos_devpics.tar OneOSGalleryStub.apk oneos_c2nrect.so liboneos_sbaidl.so OneOSRcdCorners.apk OneOSTabS9FeBrightness.apk OneOSTabS9FeCamCompat.jar samcam_oneui_compat.txt OneOSCamOneUiCompat-e5.m.jar OneOSCamOneUiCompat-f5.k.jar host_installd.txt"
+SCRIPTS="guest_runtime.sh guest_root guest_zygiskd guest_zygisk_ptrace guest_zygisk.so guest_vector.bundle guest_manager.apk oneos_switch.sh boot_status.sh OneOSBootStatus.dex oneos_boot_icon.png guest_prepare.sh guest_start.sh guest_props.sh return_to_oneui.sh libsec-ril-patch.sh check_host_apex.sh bridges.sh fold8_coloros.sh OneOSFold8Geometry.dex fold8_pixel.sh guest_google.sh zygote_exec OneOSEdmStub.dex oneos_btaudio oneos_essential_key oneos_bpf_ringbuf OneOSOverlayDimen.dex OneOSAmbientTrigger.dex OneOSPixelCorners.apk OneOSEvoxCorners.apk OneOSPixel18Corners.apk OneOSGsi18Corners.apk OneOSPixel18Display.apk OneOSDefaultRefresh.apk OneOSHyperDoze.apk OneOSMicTile.apk oneos_devices.tsv oneos_devpics.tar OneOSGalleryStub.apk oneos_c2nrect.so liboneos_sbaidl.so OneOSRcdCorners.apk OneOSTabS9FeBrightness.apk OneOSTabDesktop.apk OneOSTabS9FeCamCompat.jar samcam_oneui_compat.txt OneOSCamOneUiCompat-e5.m.jar OneOSCamOneUiCompat-f5.k.jar OneOSCamOneUiCompat-x1.k.jar host_installd.txt"
 SET_COMMON="services_patched.jar oplus-services_patched.jar vold_patched service.incremental_patched.so OneOSGuest.apk ims-ext-common_patched.jar oplus-telephony-common_patched.jar surfaceflinger_patched guards.txt art_payload.img i18n_payload.img runtime_payload.img sdkext_payload.img crashrecovery_payload.img extservices_payload.img permission_payload.img wifi_payload.img appsearch_payload.img mediaprovider_payload.img adservices_payload.img rkpd_payload.img healthfitness_payload.img ondevicepersonalization_payload.img configinfrastructure_payload.img"
 # The Pixel sets (the Fold's 0.3.7, the S26 Ultra's 0.4.10, the Pixel 9 Pro XL's 0.4.22): services.jar with the guest vold as gvld, the signal
 # poll, Pixel's status bar RRO, the in-guest OneOS app and its own payloads.
@@ -267,7 +267,12 @@ profile_info() {
         tab-s9-fe) echo "SM-X510 gts9fewifi s5e8835 bar" ;;
         tab-s9-fe-5g) echo "SM-X516 gts9fe s5e8835 bar" ;;
         tab-s9-ultra) echo "SM-X910 gts9uwifi SM8550 bar" ;;
-        tab-s8-ultra-5g) echo "SM-X906B gts8u SM8450 bar" ;;
+        tab-s8-ultra-5g) echo "SM-X906 gts8u SM8450 bar" ;;
+        tab-s8-ultra) echo "SM-X900 gts8uwifi SM8450 bar" ;;
+        tab-s8-plus) echo "SM-X800 gts8pwifi SM8450 bar" ;;
+        tab-s8-plus-5g) echo "SM-X806 gts8p SM8450 bar" ;;
+        tab-s8) echo "SM-X700 gts8wifi SM8450 bar" ;;
+        tab-s8-5g) echo "SM-X706 gts8 SM8450 bar" ;;
         tab-s11) echo "SM-X730 gts11wifi MT6991 bar" ;;
         tab-s11-ultra) echo "SM-X930 gts11uwifi MT6991 bar" ;;
         tab-s11-ultra-5g) echo "SM-X936 gts11u MT6991 bar" ;;
@@ -884,6 +889,11 @@ profile_set() {
         "s26-fe hyperos-hongkong") echo hyper-hk ;;
         "s-8450 oxygenos16-cph2745") echo oxygen16 ;;
         "tab-s8-ultra-5g oxygenos16-cph2745") echo oxygen16 ;;
+        "tab-s8-ultra oxygenos16-cph2745") echo oxygen16 ;;
+        "tab-s8-plus oxygenos16-cph2745") echo oxygen16 ;;
+        "tab-s8-plus-5g oxygenos16-cph2745") echo oxygen16 ;;
+        "tab-s8 oxygenos16-cph2745") echo oxygen16 ;;
+        "tab-s8-5g oxygenos16-cph2745") echo oxygen16 ;;
         "s-plus-8450 oxygenos16-cph2745") echo oxygen16 ;;
         "m55s oxygenos16-cph2745") echo oxygen16 ;;
         "s-9945 nothingos5-metroid") echo nothing-f8u ;;
@@ -954,7 +964,9 @@ profile_set() {
 # (oneui8test5: the A35 34c9856c on One UI 8 got the plain set; profile_set asks this list first), as
 # Profiles.withOneUi95OnA16 offers it. A list, not rows of the table, so the table stays exactly what a normal build's
 # app offers (StageAuditTest checks both).
-A17_ON_A16_PROFILES="a06 a07-5g a24 a25 a33 a53 e55 s-fe-9925 s-fe-8450 s-plus-9925 s-ultra-9925 s-ultra-8450 s-ultra-8450-jp s-8450 m55s s-9925 a16-mtk a15-5g flip8 a36 a27 s-8650 s-plus-8650 f7 s-ultra-8850 s-plus-8850 s-8850 s-8850-jp s-plus-9965 s-9965 s-ultra-8750 s-plus-8750 s-8750 s-8750-jp s-ultra-8650 s-8550 s-plus-8550 flip7 a56 a57 s-ultra-8550 flip6 s-9945 flip5 f6 f5 f4 a07 s-edge-8750 s-fe-9945 a26 a35 a54 a16-4g a16-s166 a17 a16 a17-5g a34 a15 flip7-fe a55 s25-fe s26-fe s-plus-9945 s-ultra-8550-jp s-8550-jp m35 m36 s-plus-8450 tab-s9-fe tab-s9-fe-5g tab-s9 tab-s9-ultra tab-s9-fe-plus tab-s10-fe tab-s10-fe-wifi tab-s10-fe-plus-wifi tab-s11 tab-s11-ultra tab-s11-ultra-5g tab-s12-ultra tab-s8-ultra-5g s-8450-jp s-8450-dcm s-ultra-8450-dcm"
+A17_ON_A16_PROFILES="a06 a07-5g a24 a25 a33 a53 e55 s-fe-9925 s-fe-8450 s-plus-9925 s-ultra-9925 s-ultra-8450 s-ultra-8450-jp s-8450 m55s s-9925 a16-mtk a15-5g flip8 a36 a27 s-8650 s-plus-8650 f7 s-ultra-8850 s-plus-8850 s-8850 s-8850-jp s-plus-9965 s-9965 s-ultra-8750 s-plus-8750 s-8750 s-8750-jp s-ultra-8650 s-8550 s-plus-8550 flip7 a56 a57 s-ultra-8550 flip6 s-9945 flip5 f6 f5 f4 a07 s-edge-8750 s-fe-9945 a26 a35 a54 a16-4g a16-s166 a17 a16 a17-5g a34 a15 flip7-fe a55 s25-fe s26-fe s-plus-9945 s-ultra-8550-jp s-8550-jp m35 m36 s-plus-8450 tab-s9-fe tab-s9-fe-5g tab-s9 tab-s9-ultra tab-s9-fe-plus tab-s10-fe tab-s10-fe-wifi tab-s10-fe-plus-wifi tab-s11 tab-s11-ultra tab-s11-ultra-5g tab-s12-ultra tab-s8-ultra-5g s-8450-jp s-8450-dcm s-ultra-8450-dcm tab-s8-ultra tab-s8-plus tab-s8-plus-5g tab-s8 tab-s8-5g"
+# Unofficial (2026-12-09): the Galaxy Tab S8 family on One UI 8 (Profiles.TAB_S8_IDS): OxygenOS 17 for tablets, compact window.
+TAB_S8_PROFILES="tab-s8-ultra-5g tab-s8-ultra tab-s8-plus tab-s8-plus-5g tab-s8 tab-s8-5g"
 # The S22s held on One UI 8 and the A24: Nothing OS 5 and the Evolution X testing APK (Profiles.S22_A16_PROFILES).
 S22_A16_PROFILES="s-9925 s-8450 s-plus-9925 s-plus-8450 s-ultra-9925 s-ultra-8450 s-ultra-8450-jp s-8450-jp s-8450-dcm s-ultra-8450-dcm a24"
 # ColorOS 17 (Find X9 Ultra IN) and Pixel 18 with their One UI 8 sets on the phones held on One UI 8.0/8.5 (0.5.51 the S22s,
@@ -965,7 +977,7 @@ a17_on_a16_set() { # <profile> <image>
         echo x9u-in-1105-a16; return 0
     fi
     # Unofficial (2026-12-03): OxygenOS 17 for tablets on the Tab S8 Ultra held on One UI 8.
-    if [ "$ONEOS_A17_ON_A16" = 1 ] && [ "$2" = oxygenos17-opd2514 ] && [ "$1" = tab-s8-ultra-5g ]; then
+    if [ "$ONEOS_A17_ON_A16" = 1 ] && [ "$2" = oxygenos17-opd2514 ] && in_list "$1" "$TAB_S8_PROFILES"; then
         echo oxygen17pad-a16; return 0
     fi
     # 0.5.57 testing APK: Evolution X with its One UI 8 set on the same S22s (Experimental.AOSP_A16_SETS).
@@ -1345,7 +1357,7 @@ env_value() {
         # Unofficial (2026-12-03): the Tab S8 Ultra on the Pad image needs windowmode.compact for Settings' two panes
         # (guest_prepare.sh adds it only if the image declares it, as the OnePlus Pad 4's does).
         ONEOS_GUEST_COMPACT_WINDOW)
-            if [ "$2" = fold ] || [ "$3" = tab-s8-ultra-5g ]; then echo 1; else echo 0; fi ;;
+            if [ "$2" = fold ] || in_list "$3" "$TAB_S8_PROFILES"; then echo 1; else echo 0; fi ;;
         ONEOS_COVER_TSP|ONEOS_GUEST_FOLD_CONTINUE|ONEOS_GUEST_UNFOLD_PORTRAIT|ONEOS_GUEST_WALLPAPER_GRID)
             if [ "$2" = fold ]; then echo 1; else echo 0; fi ;;
         ONEOS_GUEST_HIDE_GMS) echo 0 ;;
@@ -1409,7 +1421,7 @@ a17_on_a16() {
         # ColorOS 17 on the phones held on One UI 8 (a17_on_a16_set; 0.5.51 the S22s); its set reads the codes at runtime too.
         coloros17-findx9u-in-1105) in_list "${M_PROFILE:-${P_PROFILE:-}}" "$COLOROS_A16_PROFILES" ;;
         # Unofficial (2026-12-03): OxygenOS 17 for tablets on the Tab S8 Ultra's One UI 8 (oxygen17pad-a16).
-        oxygenos17-opd2514) [ "${M_PROFILE:-${P_PROFILE:-}}" = tab-s8-ultra-5g ] ;;
+        oxygenos17-opd2514) in_list "${M_PROFILE:-${P_PROFILE:-}}" "$TAB_S8_PROFILES" ;;
         # 0.5.57 testing APK (ONEOS_AOSP_ON_A16=1): Evolution X on the same S22s; its set reads the codes at runtime too.
         evox17-garnet) [ "$ONEOS_AOSP_ON_A16" = 1 ] && in_list "${M_PROFILE:-${P_PROFILE:-}}" "$S22_A16_PROFILES" ;;
         # Pixel 18 (0.5.62 tester APK on the S22s; 0.5.64 the phones ColorOS 17 runs on).

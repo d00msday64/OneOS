@@ -724,6 +724,8 @@ fi
 # on touch).
 cat > /data/oneos_sf_kick.sh <<'SFKICK'
 # OneOS (guest_start.sh): every physical display through another mode back to its top mode, pinned there.
+# Unofficial: not when oneos_switch.sh left the panel to DisplayManager for good (oneos_sf_nopin).
+if [ -f /data/oneos_sf_nopin ]; then echo "left to DisplayManager, no pin (oneos_sf_nopin)"; exit 0; fi
 D=$(dumpsys SurfaceFlinger 2>/dev/null)
 n=0
 for id in $(dumpsys SurfaceFlinger --display-id 2>/dev/null | sed -n 's/^Display \([0-9][0-9]*\) (HWC display .*/\1/p'); do
@@ -899,7 +901,7 @@ if [ $LEDBL = 1 ]; then [ "${ONEOS_GUEST_LED_BRIDGE:-1}" = 1 ] && BRIDGE=1
 elif [ "${ONEOS_GUEST_BL_BRIDGE:-1}" != 0 ] && [ -w "$BL/brightness" ]; then
     # Unofficial (2026-12-03): the Galaxy Tab S8 Ultra (Snapdragon, panel0-backlight): OxygenOS 16's slider never
     # reached the panel (the node is not "panel", so no bridge ran); the bridge decides take-over or watch itself.
-    if [ "$BL" = /sys/class/backlight/panel ] || [ -n "$BLCOVER" ] || [ "${ONEOS_PROFILE:-}" = tab-s8-ultra-5g ]; then
+    if [ "$BL" = /sys/class/backlight/panel ] || [ -n "$BLCOVER" ] || { case "${ONEOS_PROFILE:-}" in tab-s8|tab-s8-*) true ;; *) false ;; esac; }; then
         case "$BLMAX" in ''|*[!0-9]*) ;; *) BRIDGE=1 ;; esac
     fi
 fi
@@ -909,7 +911,7 @@ BLFAST=0
 case "${ONEOS_PROFILE:-}:$(getprop ro.product.model)" in tab-s9-fe:*|tab-s9-fe-5g:*|*:SM-X51*) BLFAST=1 ;; esac
 # Unofficial (2026-12-03): the Galaxy Tab S8 Ultra's slider lagged ~1-1.5 s behind on the 1 s loop; 2 = a 0.3 s loop
 # (one round's dumpsys power + cmd display get-brightness took ~0.1 s there).
-case "${ONEOS_PROFILE:-}" in tab-s8-ultra-5g) BLFAST=2 ;; esac
+case "${ONEOS_PROFILE:-}" in tab-s8|tab-s8-*) BLFAST=2 ;; esac
 if [ $BRIDGE = 1 ]; then
     cat > /data/oneos_bl_bridge.sh <<'BLEOF'
 BL=$1; MAX=$2; ON=$3; LED=$4; BL2=$5; MAX2=$6; FAST=${7:-0}
@@ -2895,7 +2897,7 @@ fi
 # ones), and not com.android.settings.disable_multi_user_low_mem (my_product and my_stock disagree). After a first
 # import, SystemUI and the launcher start again to read them. It stays running for the session (a query every 2 min). ONEOS_GUEST_APP_FEATURES=0 leaves the provider alone.
 # Log: /data/oneos_appfeatures.log.
-if [ "${ONEOS_PROFILE:-}" = tab-s8-ultra-5g ] && [ "${ONEOS_GUEST_APP_FEATURES:-1}" = 1 ] &&
+if { case "${ONEOS_PROFILE:-}" in tab-s8|tab-s8-*) true ;; *) false ;; esac; } && [ "${ONEOS_GUEST_APP_FEATURES:-1}" = 1 ] &&
    { [ -e /system/framework/oplus-services.jar ] || [ -L /system/framework/oplus-services.jar ]; }; then
     cat > /data/oneos_appfeatures.sh <<'APPFEAT'
 #!/system/bin/sh
@@ -2986,7 +2988,7 @@ fi
 # sends a new mode. This does the same, 2 s after a screen_toggled 1 (the events log; logcat waits without CPU), only
 # when the panel says 60 while peak_refresh_rate asks for more than 60, and puts the user's value back.
 # ONEOS_GUEST_VRR_KICK=0 leaves it out. Log: /data/oneos_vrr_kick.log.
-if [ "${ONEOS_PROFILE:-}" = tab-s8-ultra-5g ] && [ "${ONEOS_GUEST_VRR_KICK:-1}" = 1 ] && [ -r /sys/class/lcd/panel/vrr ]; then
+if { case "${ONEOS_PROFILE:-}" in tab-s8|tab-s8-*) true ;; *) false ;; esac; } && [ "${ONEOS_GUEST_VRR_KICK:-1}" = 1 ] && [ -r /sys/class/lcd/panel/vrr ]; then
     cat > /data/oneos_vrr_kick.sh <<'VRRKICK'
 #!/system/bin/sh
 V=/sys/class/lcd/panel/vrr
@@ -2998,6 +3000,8 @@ kick() {
     sleep 2
     hz=$(cut -d' ' -f1 $V 2>/dev/null)
     [ "$hz" = 60 ] || return 0
+    # One UI's Standard (refresh_rate_mode 0) means 60 Hz: nothing to fix then.
+    [ -f /data/oneos_sf_nopin ] && [ "$(settings get secure refresh_rate_mode 2>/dev/null)" = 0 ] && return 0
     peak=$(settings get system peak_refresh_rate 2>/dev/null)
     case "$peak" in ''|null) return 0 ;; esac
     p=${peak%%.*}

@@ -132,6 +132,11 @@ object Profiles {
     const val ID_TAB_S9_FE_5G = "tab-s9-fe-5g"
     const val ID_TAB_S9_ULTRA = "tab-s9-ultra"
     const val ID_TAB_S8_ULTRA_5G = "tab-s8-ultra-5g"
+    const val ID_TAB_S8_ULTRA = "tab-s8-ultra"
+    const val ID_TAB_S8_PLUS = "tab-s8-plus"
+    const val ID_TAB_S8_PLUS_5G = "tab-s8-plus-5g"
+    const val ID_TAB_S8 = "tab-s8"
+    const val ID_TAB_S8_5G = "tab-s8-5g"
     const val ID_TAB_S11 = "tab-s11"
     const val ID_TAB_S11_ULTRA = "tab-s11-ultra"
     const val ID_TAB_S11_ULTRA_5G = "tab-s11-ultra-5g"
@@ -1513,7 +1518,7 @@ object Profiles {
     const val ID_NOTE_TAB_S8_ULTRA = "profile-tab-s8-ultra"
     const val R_TAB_S8_ULTRA = "tab-s8-ultra"
     private val TAB_S8_ULTRA_NOTE = Finding(
-        ID_NOTE_TAB_S8_ULTRA, Level.WARN, "First runs on a Galaxy Tab S8 Ultra",
+        ID_NOTE_TAB_S8_ULTRA, Level.WARN, "First runs on a Galaxy Tab S8",
         "OxygenOS 16 has not run on a Galaxy Tab yet: it is a OnePlus phone build shown in the tablet layout. The screen, " +
             "rotation, sound, S Pen or keyboard cover may not work; if the screen stays black, OneOS returns to One UI by " +
             "itself. Share the session logs afterwards.",
@@ -1530,7 +1535,7 @@ object Profiles {
     val TAB_S8_ULTRA_5G = PhoneProfile(
         id = ID_TAB_S8_ULTRA_5G,
         label = "Galaxy Tab S8 Ultra 5G",
-        modelPrefix = "SM-X906B",
+        modelPrefix = "SM-X906",
         codename = "gts8u",
         socModel = "SM8450",
         form = FormFactor.BAR,
@@ -1538,7 +1543,22 @@ object Profiles {
         notes = listOf(TAB_S8_ULTRA_NOTE),
     )
 
-    val TABLETS: List<PhoneProfile> = listOf(TAB_S9, TAB_S10_FE, TAB_S10_FE_WIFI, TAB_S10_FE_PLUS_WIFI, TAB_S12_ULTRA, TAB_S9_FE_PLUS, TAB_S9_FE, TAB_S9_FE_5G, TAB_S9_ULTRA, TAB_S11, TAB_S11_ULTRA, TAB_S11_ULTRA_5G, TAB_S11_ULTRA_5G, TAB_S8_ULTRA_5G)
+    /**
+     * Unofficial (2026-12-09, owner: "adjust everything we did, so that all samsung galaxy tab s8's are supported"): the
+     * rest of the Tab S8 family, all Snapdragon 8 Gen 1 (SM8450) on One UI 8 like the tested Tab S8 Ultra 5G, with its
+     * systems and choices. Untested on these models; root checks each one's installd table before every switch.
+     */
+    val TAB_S8_ULTRA = TAB_S8_ULTRA_5G.copy(id = ID_TAB_S8_ULTRA, label = "Galaxy Tab S8 Ultra", modelPrefix = "SM-X900", codename = "gts8uwifi")
+    val TAB_S8_PLUS = TAB_S8_ULTRA_5G.copy(id = ID_TAB_S8_PLUS, label = "Galaxy Tab S8+", modelPrefix = "SM-X800", codename = "gts8pwifi")
+    val TAB_S8_PLUS_5G = TAB_S8_ULTRA_5G.copy(id = ID_TAB_S8_PLUS_5G, label = "Galaxy Tab S8+ 5G", modelPrefix = "SM-X806", codename = "gts8p")
+    val TAB_S8 = TAB_S8_ULTRA_5G.copy(id = ID_TAB_S8, label = "Galaxy Tab S8", modelPrefix = "SM-X700", codename = "gts8wifi")
+    val TAB_S8_5G = TAB_S8_ULTRA_5G.copy(id = ID_TAB_S8_5G, label = "Galaxy Tab S8 5G", modelPrefix = "SM-X706", codename = "gts8")
+
+    /** The Galaxy Tab S8 family (unofficial; root's TAB_S8_PROFILES). */
+    val TAB_S8_FAMILY: List<PhoneProfile> = listOf(TAB_S8_ULTRA_5G, TAB_S8_ULTRA, TAB_S8_PLUS, TAB_S8_PLUS_5G, TAB_S8, TAB_S8_5G)
+    val TAB_S8_IDS: Set<String> = setOf(ID_TAB_S8_ULTRA_5G, ID_TAB_S8_ULTRA, ID_TAB_S8_PLUS, ID_TAB_S8_PLUS_5G, ID_TAB_S8, ID_TAB_S8_5G)
+
+    val TABLETS: List<PhoneProfile> = listOf(TAB_S9, TAB_S10_FE, TAB_S10_FE_WIFI, TAB_S10_FE_PLUS_WIFI, TAB_S12_ULTRA, TAB_S9_FE_PLUS, TAB_S9_FE, TAB_S9_FE_5G, TAB_S9_ULTRA, TAB_S11, TAB_S11_ULTRA, TAB_S11_ULTRA_5G, TAB_S11_ULTRA_5G) + TAB_S8_FAMILY
 
     /** Every profile with the choices of a normal build ([BUILT_IN] unless this is a tester build). */
     val STABLE: List<PhoneProfile> = listOf(
@@ -1549,8 +1569,8 @@ object Profiles {
         A06, A07_5G, A15, A24, A25, A33, A34, A53, E55, S_FE_9925, S_FE_8450, S_PLUS_9925, S_ULTRA_9925, S_ULTRA_8450,
         A55, S25_FE, S_8450, M55S, S_ULTRA_8450_JP, S_PLUS_9945, S_ULTRA_8550_JP, S_9925, A16_MTK, S_8550_JP, M35, M36, A15_5G, S_PLUS_8650,
         S26_FE, S_PLUS_8450, TAB_S9, TAB_S10_FE, TAB_S10_FE_WIFI, TAB_S10_FE_PLUS_WIFI, TAB_S12_ULTRA, TAB_S9_FE_PLUS, TAB_S9_FE, TAB_S9_FE_5G, TAB_S9_ULTRA, TAB_S11, TAB_S11_ULTRA, TAB_S11_ULTRA_5G,
-        S_8750_JP, S_8450_JP, S_8450_DCM, S_ULTRA_8450_DCM, TAB_S8_ULTRA_5G,
-    )
+        S_8750_JP, S_8450_JP, S_8450_DCM, S_ULTRA_8450_DCM,
+    ) + TAB_S8_FAMILY
 
     /**
      * Experimental tester builds ([Experimental.a17OnA16], -Poneos.a17OnA16=true): One UI 9.5 offered last on every
@@ -1600,7 +1620,7 @@ object Profiles {
      */
     fun withColorOsOnA16(profiles: List<PhoneProfile>): List<PhoneProfile> = profiles.map { p ->
         // Unofficial (2026-12-03): the Tab S8 Ultra on One UI 8 also offers OxygenOS 17 for tablets with its One UI 8 set.
-        if (p.enabled && p.id == ID_TAB_S8_ULTRA_5G && p.choices.none { it.packageSetId == PackageSets.ID_OXYGEN17_PAD_A16 }) return@map p.copy(choices = p.choices + OXYGEN17_PAD_A16_CHOICE)
+        if (p.enabled && p.id in TAB_S8_IDS && p.choices.none { it.packageSetId == PackageSets.ID_OXYGEN17_PAD_A16 }) return@map p.copy(choices = p.choices + OXYGEN17_PAD_A16_CHOICE)
         if (!p.enabled || p.id !in COLOROS_A16_PROFILES || p.choices.any { it.imageId == Images.ID_FIND_X9U_IN_1105 }) p
         else {
             val at = p.choices.indexOfFirst { it.imageId == Images.ID_ONEUI95 }.let { if (it < 0) p.choices.size else it + 1 }
