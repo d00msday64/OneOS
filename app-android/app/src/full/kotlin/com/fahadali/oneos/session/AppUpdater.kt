@@ -84,8 +84,15 @@ object AppUpdater : BackgroundJob<AppUpdater.State>(State(), "oneos-update") {
         StageCheck.state.busy || PrepareJob.state.busy || LaunchJob.state.busy || LogJob.state.busy ||
             OldStagesJob.state.busy || RemoveJob.state.busy
 
+    /**
+     * Off in the Tab S8 fork: update.json names upstream's APK, which would replace this build
+     * and drop the fork's tablet patches. No check runs, so Home never offers an update.
+     */
+    private const val ENABLED = false
+
     /** Reads update.json unless it was read in the last hours ([force]: now). */
     fun check(ctx: Context, force: Boolean = false) {
+        if (!ENABLED) return
         if (state.busy) return
         val app = ctx.applicationContext
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -124,6 +131,7 @@ object AppUpdater : BackgroundJob<AppUpdater.State>(State(), "oneos-update") {
 
     /** Downloads, checks and installs [State.update]; the app is replaced and reopened. */
     fun install(ctx: Context) {
+        if (!ENABLED) return
         val u = state.update ?: return
         if (state.busy || !u.newerThan(BuildConfig.VERSION_CODE)) return
         if (othersBusy()) {

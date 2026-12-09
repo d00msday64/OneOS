@@ -1962,6 +1962,8 @@ if { [ -d /system_ext/apex ] && [ -d "$GUEST_SYSTEM_EXT" ]; } || [ $INJ = 1 ] ||
             # 0.5.57: with the eSIM manager hidden (below, ONEOS_GUEST_ESIM_MANAGER), the phone's eSIM features are declared
             # unavailable here too: Samsung's SIM manager kept waiting on the hidden eSIM service (com.samsung.euicc
             # LpaService not found) and its page stayed busy (F8U 12-03). Live: SIM manager works; the active SIM as before.
+            # 2026-12-09 (Tab S8 Ultra, pad8test18): the Galaxy Tab RROs in product/overlay too ("Package is not in
+            # allowed list : oneos.overlay.tab.settings", .desktop, .s8u.fingerprint): Settings kept Privacy display.
             esim_off=""
             [ "${ONEOS_GUEST_ESIM_MANAGER:-0}" != 1 ] &&
                 esim_off='    <unavailable-feature name="android.hardware.telephony.euicc" />
@@ -1976,6 +1978,10 @@ if { [ -d /system_ext/apex ] && [ -d "$GUEST_SYSTEM_EXT" ]; } || [ $INJ = 1 ] ||
                         '    <allowed-system-preload package="com.oneos.overlay.fold.oneui95.systemui" />' \
                         '    <allowed-system-preload package="com.oneos.overlay.fold8.oneui95" />' \
                         '    <allowed-system-preload package="com.oneos.overlay.f8u.oneui95" />' \
+                        '    <allowed-system-preload package="oneos.overlay.tab.desktop" />' \
+                        '    <allowed-system-preload package="oneos.overlay.tab.settings" />' \
+                        '    <allowed-system-preload package="oneos.overlay.tab.s8u.fingerprint" />' \
+                        '    <allowed-system-preload package="oneos.overlay.tabs9fe.brightness" />' \
                         '    <install-in-user-type package="com.fahadali.oneos.guest">' \
                         '        <install-in user-type="FULL" />' '        <install-in user-type="SYSTEM" />' \
                         '    </install-in-user-type>' ${esim_off:+"$esim_off"} '</config>' > "$OV/up/etc/sysconfig/oneos-guest-user-types.xml" &&
@@ -2658,6 +2664,42 @@ if [ "$ONEUI95_FOLD8" = 1 ]; then
     fi
 fi
 
+# Unofficial (2026-12-09, Tab S8 Ultra, owner: "the oneUI 9.5 boot screen is stretched and in portrait"): the image
+# has the S26 Ultra's boot and shutdown animations (1440 x 3120 canvases), which Samsung's renderer stretched over the
+# tablet's panel in portrait. The tablet's own (One UI's /system/media, 2960 x 1848 on the Tab S8 Ultra) are bound
+# over them one by one (this kernel refuses overlayfs here). Only landscape canvases. ONEOS_GUEST_TAB_BOOT_MEDIA=0
+# keeps the image's.
+tab_boot_media() (
+    host_media=/proc/1/root/system/media
+    guest_media="$ROOTFS/system/media"
+    boot_media="$STAGE/data/oneos_tab_boot_media"
+    [ -d "$guest_media" ] && [ ! -L "$guest_media" ] && [ ! -L "$ROOTFS/system" ] || return 1
+    rm -rf "$boot_media" && mkdir -p "$boot_media" || return 1
+    n=0
+    for name in bootsamsung.qmg bootsamsungloop.qmg shutdown.qmg; do
+        asset="$host_media/$name"
+        [ -f "$asset" ] && [ ! -L "$asset" ] && [ -r "$asset" ] && [ -f "$guest_media/$name" ] && [ ! -L "$guest_media/$name" ] || continue
+        set -- $(od -An -tu2 -j6 -N4 "$asset")
+        [ "${1:-0}" -gt "${2:-0}" ] || continue
+        cp "$asset" "$boot_media/$name" && chmod 644 "$boot_media/$name" &&
+            $BB chcon u:object_r:system_file:s0 "$boot_media/$name" || return 1
+        $BB umount -l "$guest_media/$name" 2>/dev/null
+        $BB mount --bind "$boot_media/$name" "$guest_media/$name" || return 1
+        $BB mount -o remount,bind,ro "$guest_media/$name" 2>/dev/null
+        n=$((n + 1))
+    done
+    [ "$n" -gt 0 ]
+)
+# pad8test19: worse, not better ("more strechted than before and still potrait"): the guest's renderer draws in
+# portrait whatever the canvas, so a landscape one was squeezed. Off until that is understood.
+if [ "$ONEUI95_TAB" = 1 ] && [ "${ONEOS_GUEST_TAB_BOOT_MEDIA:-0}" = 1 ]; then
+    if tab_boot_media; then
+        echo "One UI 9.5 on a Galaxy Tab: the tablet's own landscape boot and shutdown animations"
+    else
+        echo "!!! One UI 9.5 on a Galaxy Tab: tablet boot animations unavailable, using the image's"
+    fi
+fi
+
 # Fold8 framework resources are applied by an immutable RRO before zygote.
 # The S26 Ultra product overlay remains available for all unrelated resources.
 if [ "$ONEUI95_FOLD8" = 1 ]; then
@@ -2714,21 +2756,92 @@ fi
 # Ultra's framework keeps desktops off its built-in display, so One UI 9.5 offered only wireless DeX; One UI on
 # the tablet has config_isDesktopModeSupported and config_canInternalDisplayHostDesktops true. Same product RRO
 # pattern as above, its own tmpfs layer. ONEOS_GUEST_TAB_DESKTOP=0 leaves it out.
-if [ "$ONEUI95_TAB" = 1 ] && [ "${ONEOS_GUEST_TAB_DESKTOP:-1}" = 1 ]; then
+# 2026-12-09 (owner: "remove the s26 ultra settings, like privacy display and change resolution"; fingerprint
+# enrollment): two more tablet RROs go in the same way. OneOSTabSettings.apk (switcher/overlays/tab_settings,
+# every Galaxy Tab): Settings' config_pd_enable false, so Display no longer offers the S26 Ultra's Privacy display.
+# OneOSTabS8uFingerprint.apk (switcher/overlays/tab_s8u_fingerprint, Tab S8 Ultra only): the tablet's own
+# brightness/nits tables, which the optical sensor's light (SemDisplaySolutionManagerService.getAlphaMaskLevel)
+# needs; with the S26 Ultra's one-entry placeholder every enroll touch ended as "press a little longer".
+# ONEOS_GUEST_TAB_SETTINGS=0 / ONEOS_GUEST_TAB_FINGERPRINT=0 leave each out.
+TAB_S8U_HOST=0
+case "${ONEOS_PROFILE:-}:$(getprop ro.product.model)" in
+    tab-s8-ultra*:*|*:SM-X90[06]*) TAB_S8U_HOST=1 ;;
+esac
+if [ "$ONEUI95_TAB" = 1 ]; then
     product_overlay="$GUEST_PRODUCT/overlay"
-    td_rro="$STAGE/OneOSTabDesktop.apk"
-    # No overlayfs (pad8test14 on the Tab S8 Ultra: "Operation not supported" on product/overlay): the APK bound
-    # into a copy of product/overlay's top level (farm_dir), which works on every kernel.
-    if [ -s "$td_rro" ] && [ ! -L "$td_rro" ] && [ -d "$product_overlay" ] && [ ! -L "$product_overlay" ] &&
-       [ ! -e "$product_overlay/OneOSTabDesktop.apk" ]; then
-        chmod 644 "$td_rro"; $BB chcon u:object_r:system_file:s0 "$td_rro" 2>/dev/null || true
-        if farm_dir "$product_overlay" "$STAGE/product_overlay_farm" OneOSTabDesktop.apk &&
-           $BB mount --bind "$td_rro" "$product_overlay/OneOSTabDesktop.apk"; then
-            $BB mount -o remount,bind,ro "$product_overlay/OneOSTabDesktop.apk" 2>/dev/null || true
-            echo "One UI 9.5: tablet desktop-mode RRO bound into product/overlay (OneOSTabDesktop.apk: DeX on the built-in screen)"
+    tab_rros=""
+    [ "${ONEOS_GUEST_TAB_DESKTOP:-1}" = 1 ] && tab_rros="$tab_rros OneOSTabDesktop.apk"
+    [ "${ONEOS_GUEST_TAB_SETTINGS:-1}" = 1 ] && tab_rros="$tab_rros OneOSTabSettings.apk"
+    [ "$TAB_S8U_HOST" = 1 ] && [ "${ONEOS_GUEST_TAB_FINGERPRINT:-1}" = 1 ] && tab_rros="$tab_rros OneOSTabS8uFingerprint.apk"
+    tab_names=""
+    for n in $tab_rros; do
+        [ -s "$STAGE/$n" ] && [ ! -L "$STAGE/$n" ] && [ ! -e "$product_overlay/$n" ] || continue
+        chmod 644 "$STAGE/$n"; $BB chcon u:object_r:system_file:s0 "$STAGE/$n" 2>/dev/null || true
+        tab_names="$tab_names $n"
+    done
+    # No overlayfs (pad8test14 on the Tab S8 Ultra: "Operation not supported" on product/overlay): the APKs bound
+    # into one copy of product/overlay's top level (farm_dir), which works on every kernel.
+    if [ -n "$tab_names" ] && [ -d "$product_overlay" ] && [ ! -L "$product_overlay" ]; then
+        # shellcheck disable=SC2086 # one word per APK name
+        if farm_dir "$product_overlay" "$STAGE/product_overlay_farm" $tab_names; then
+            for n in $tab_names; do
+                if $BB mount --bind "$STAGE/$n" "$product_overlay/$n"; then
+                    $BB mount -o remount,bind,ro "$product_overlay/$n" 2>/dev/null || true
+                    echo "One UI 9.5: tablet RRO bound into product/overlay ($n)"
+                else
+                    echo "!!! One UI 9.5: tablet RRO $n could not be mounted"
+                fi
+            done
         else
-            echo "!!! One UI 9.5: tablet desktop-mode RRO could not be mounted"
+            echo "!!! One UI 9.5: tablet RROs could not be mounted (product/overlay farm)"
         fi
+    fi
+fi
+# Unofficial (2026-12-09, Tab S8 Ultra, owner: "remove ... change resolution"): One UI 9.5's Settings shows Display >
+# Screen resolution on every device (the S26 Ultra build folded its check away), and on a Galaxy Tab, with one panel
+# mode, picking one set the density from unset widths (49 dpi after a restart). oneos_tab_settings.patch
+# (switcher/patches/tab_settings_resolution) is a byte patch of that exact SecSettings.apk: the entry reports
+# UNSUPPORTED_ON_DEVICE. Applied to a copy in $STAGE/data, checked by its SHA-256 and bound over the image's.
+# ONEOS_GUEST_TAB_SETTINGS=0 leaves it out (with the Settings RRO above).
+if [ "$ONEUI95_TAB" = 1 ] && [ "${ONEOS_GUEST_TAB_SETTINGS:-1}" = 1 ] && [ -f "$STAGE/oneos_tab_settings.patch" ]; then
+    ts_patch="$STAGE/oneos_tab_settings.patch"
+    ts_donor="$ROOTFS/system/priv-app/SecSettings/SecSettings.apk"
+    ts_out="$STAGE/data/oneos_tab_SecSettings.apk"
+    ts_from=$(sed -n 's/^# from //p' "$ts_patch"); ts_to=$(sed -n 's/^# to //p' "$ts_patch")
+    if [ -f "$ts_donor" ] && [ ! -L "$ts_donor" ] && [ -n "$ts_from" ] && [ -n "$ts_to" ] &&
+       [ "$($BB sha256sum "$ts_donor" | cut -d' ' -f1)" = "$ts_from" ]; then
+        if [ "$($BB sha256sum "$ts_out" 2>/dev/null | cut -d' ' -f1)" != "$ts_to" ]; then
+            rm -f "$ts_out" "$ts_out.tmp"
+            if mkdir -p "$STAGE/data" && cp "$ts_donor" "$ts_out.tmp"; then
+                ts_ok=1
+                while read -r ts_off ts_hex; do
+                    case "$ts_off" in ''|\#*) continue ;; *[!0-9]*) ts_ok=0; break ;; esac
+                    ts_esc=""
+                    while [ -n "$ts_hex" ]; do
+                        ts_esc="$ts_esc\\$(printf '%03o' "$((0x${ts_hex%"${ts_hex#??}"}))")"
+                        ts_hex=${ts_hex#??}
+                    done
+                    # shellcheck disable=SC2059 # the octal escapes are the bytes
+                    printf "$ts_esc" | $BB dd of="$ts_out.tmp" bs=1 seek="$ts_off" conv=notrunc 2>/dev/null || { ts_ok=0; break; }
+                done < "$ts_patch"
+                if [ "$ts_ok" = 1 ] && [ "$($BB sha256sum "$ts_out.tmp" | cut -d' ' -f1)" = "$ts_to" ]; then
+                    mv -f "$ts_out.tmp" "$ts_out"
+                else
+                    rm -f "$ts_out.tmp"
+                    echo "!!! One UI 9.5: the Settings patch did not give the expected file; Screen resolution stays"
+                fi
+            fi
+        fi
+        if [ "$($BB sha256sum "$ts_out" 2>/dev/null | cut -d' ' -f1)" = "$ts_to" ] &&
+           chown 0:0 "$ts_out" && chmod 644 "$ts_out" && $BB chcon u:object_r:system_file:s0 "$ts_out" &&
+           $BB mount --bind "$ts_out" "$ts_donor"; then
+            $BB mount -o remount,bind,ro "$ts_donor" 2>/dev/null || true
+            echo "One UI 9.5 on a Galaxy Tab: Settings without Screen resolution (oneos_tab_settings.patch)"
+        else
+            echo "!!! One UI 9.5 on a Galaxy Tab: patched Settings not mounted; Screen resolution stays"
+        fi
+    else
+        echo "One UI 9.5 on a Galaxy Tab: Settings is not the build oneos_tab_settings.patch is for; left as it is"
     fi
 fi
 if [ "$ONEUI95_FOLD8" = 1 ]; then
@@ -6004,6 +6117,22 @@ if [ "${ONEOS_GUEST_SEAPP:-1}" = 1 ]; then
                 echo "Bound $(basename "$f"): $(grep -c '^# OneOS: host policy lacks' "$out") rule(s) with types the host policy lacks commented out, $(grep -c '^# OneOS: mapped' "$out") mapped to their base type"
             echo "    types missing: $(grep '^# OneOS: host policy lacks' "$out" | cut -d: -f2 | sed 's/^ host policy lacks //' | tr ' ' '\n' | sort -u | tr '\n' ' ')"
         done
+    fi
+fi
+# Unofficial (2026-12-09, owner: "check why I cant have 3 apps at the same time in split mode"): the S26 Ultra's
+# framework is a phone build (CoreRune.IS_TABLET_DEVICE false), so its multi-split flags were off and split screen
+# stopped at two apps. framework_patched_oneui8_tab.jar (oneui95-a16 set; switcher/patches/tab_multi_split) is
+# framework_patched_oneui8.jar with those flags set when ro.build.characteristics says tablet; on a Galaxy Tab it is
+# bound in that jar's place, only when both are the exact builds (hashes below). ONEOS_GUEST_TAB_MULTI_SPLIT=0 keeps
+# framework_patched_oneui8.jar.
+if [ "$ONEUI95_TAB" = 1 ] && [ "$CAM_FW" = framework_patched_oneui8.jar ] && [ "${ONEOS_GUEST_TAB_MULTI_SPLIT:-1}" = 1 ] &&
+   [ -f "$STAGE/framework_patched_oneui8_tab.jar" ]; then
+    if [ "$($BB sha256sum "$STAGE/framework_patched_oneui8.jar" | cut -d' ' -f1)" = 2c0255146b3e2b0268977050674dcf6d0971338e2dd1af247d8048d7297e97cc ] &&
+       [ "$($BB sha256sum "$STAGE/framework_patched_oneui8_tab.jar" | cut -d' ' -f1)" = 879b32a0c128cfcdcf356ec92c60739e5f42d4892442356e5c9678220a0f07ba ]; then
+        CAM_FW=framework_patched_oneui8_tab.jar
+        echo "One UI 9.5 on a Galaxy Tab: framework with the tablet multi-split flags (framework_patched_oneui8_tab.jar: three apps in split screen)"
+    else
+        echo "!!! One UI 9.5 on a Galaxy Tab: framework_patched_oneui8_tab.jar or its base is not the expected build; two-app split screen"
     fi
 fi
 # framework_patched.jar: a Pixel guest's framework.jar with One UI's camera
@@ -11050,6 +11179,79 @@ if grep -q '^ro.build.version.oneui=' "$ROOTFS/system/build.prop" 2>/dev/null &&
         fi
     fi
 fi
+# Unofficial (2026-12-09, Tab S8 Ultra, owner: "the s pen doesnt connect the air command keeps stopping"): the
+# image's Air command is the S26 Ultra's (8.0.16.5), whose S Pen has no Bluetooth: its manifest has none of
+# BLUETOOTH_SCAN / _ADVERTISE / _CONNECT / _PRIVILEGED, so on a tablet with a Bluetooth S Pen it gave up at once
+# ("BleStandAloneModeEnabler: denied bluetooth permissions are existed", TICTOC_FAIL) and then died clearing the
+# pen's battery entry with no address (NullPointerException in its DeviceBatteryInfoHandler). Two parts, on a
+# Galaxy Tab only:
+#  - /efs/spen: the guest's own /efs (above) had no pen address ("BleSpenManager: readStringFromFile : empty
+#    file"); One UI's blespen_addr and blespen_cmf are copied in each session (owner, mode and label kept).
+#  - Air command: One UI's own (same signer, no shared user) in a folder of its own over the image's
+#    priv-app/AirCommand (One UI's oat is for One UI's boot image, so only the APK), with One UI's privapp
+#    allow list for it. Its data from the other version is cleared once, when the APK changes.
+# ONEOS_GUEST_TAB_SPEN=0 leaves both out.
+if [ "$ONEUI95_TAB" = 1 ] && [ "${ONEOS_GUEST_TAB_SPEN:-1}" = 1 ]; then
+    if [ -d /efs/spen ] && [ ! -L /efs/spen ] && [ -d "$EFS_G" ] && [ ! -L "$EFS_G" ] && [ ! -L "$EFS_G/spen" ] &&
+       grep -q " $ROOTFS/efs " /proc/self/mounts 2>/dev/null; then
+        mkdir -p "$EFS_G/spen"
+        sp_n=0
+        for f in /efs/spen/blespen_addr /efs/spen/blespen_cmf; do
+            [ -f "$f" ] && [ ! -L "$f" ] && [ -s "$f" ] || continue
+            [ -L "$EFS_G/spen/${f##*/}" ] && continue
+            cp -a "$f" "$EFS_G/spen/${f##*/}" 2>/dev/null || continue
+            lab=$(ls -Z "$f" 2>/dev/null | awk '{print $1}')
+            case "$lab" in u:object_r:*) $BB chcon "$lab" "$EFS_G/spen/${f##*/}" 2>/dev/null ;; esac
+            sp_n=$((sp_n + 1))
+        done
+        chown "$(stat -c %u:%g /efs/spen)" "$EFS_G/spen" 2>/dev/null
+        chmod "$(stat -c %a /efs/spen)" "$EFS_G/spen" 2>/dev/null
+        lab=$(ls -Zd /efs/spen 2>/dev/null | awk '{print $1}')
+        case "$lab" in u:object_r:*) $BB chcon "$lab" "$EFS_G/spen" 2>/dev/null ;; esac
+        echo "S Pen: One UI's pen address in the guest's /efs/spen ($sp_n files)"
+    else
+        echo "S Pen: no One UI /efs/spen or no guest /efs; the guest has no pen address"
+    fi
+    sp_host=/system/priv-app/AirCommand/AirCommand.apk
+    sp_dst="$ROOTFS/system/priv-app/AirCommand"
+    sp_dir="$STAGE/data/oneos_tab_aircommand"
+    sp_xml=privapp-permissions-com.samsung.android.service.aircommand.xml
+    if [ -f "$sp_host" ] && [ ! -L "$sp_host" ] && [ -d "$sp_dst" ] && [ ! -L "$sp_dst" ] && [ ! -L "$sp_dir" ] &&
+       [ -f "/system/etc/permissions/$sp_xml" ] && [ -f "$ROOTFS/system/etc/permissions/$sp_xml" ] &&
+       [ ! -L "$ROOTFS/system/etc/permissions/$sp_xml" ]; then
+        sp_id="host:$($BB sha256sum "$sp_host" | cut -c1-16)"
+        if [ "$(cat "$sp_dir/.id" 2>/dev/null)" != "$sp_id" ] || [ ! -f "$sp_dir/AirCommand.apk" ]; then
+            rm -rf "$sp_dir" && mkdir -p "$sp_dir" && cp "$sp_host" "$sp_dir/AirCommand.apk" &&
+                cp "/system/etc/permissions/$sp_xml" "$sp_dir.xml" && echo "$sp_id" > "$sp_dir/.id"
+        fi
+        chown 0:0 "$sp_dir" "$sp_dir/AirCommand.apk" "$sp_dir.xml" 2>/dev/null
+        chmod 755 "$sp_dir"; chmod 644 "$sp_dir/AirCommand.apk" "$sp_dir.xml" "$sp_dir/.id" 2>/dev/null
+        $BB chcon -R u:object_r:system_file:s0 "$sp_dir" "$sp_dir.xml" 2>/dev/null
+        $BB umount -l "$sp_dst" 2>/dev/null
+        $BB umount -l "$ROOTFS/system/etc/permissions/$sp_xml" 2>/dev/null
+        if [ -f "$sp_dir/AirCommand.apk" ] && [ -f "$sp_dir.xml" ] &&
+           $BB mount --bind "$sp_dir" "$sp_dst" &&
+           $BB mount --bind "$sp_dir.xml" "$ROOTFS/system/etc/permissions/$sp_xml"; then
+            $BB mount -o remount,bind,ro "$sp_dst" 2>/dev/null
+            $BB mount -o remount,bind,ro "$ROOTFS/system/etc/permissions/$sp_xml" 2>/dev/null
+            if [ "$(cat "$STAGE/data/oneos_aircommand_variant" 2>/dev/null)" != "$sp_id" ]; then
+                for d in "$STAGE/data/user/0/com.samsung.android.service.aircommand" \
+                         "$STAGE/data/user_de/0/com.samsung.android.service.aircommand"; do
+                    [ -d "$d" ] && [ ! -L "$d" ] && rm -rf "${d:?}"/shared_prefs "${d:?}"/databases "${d:?}"/files "${d:?}"/cache "${d:?}"/no_backup 2>/dev/null
+                done
+                echo "$sp_id" > "$STAGE/data/oneos_aircommand_variant"
+                echo "S Pen: Air command's data cleared (another Air command than last session)"
+            fi
+            echo "S Pen: One UI's own Air command with Bluetooth S Pen support ($sp_id)"
+        else
+            $BB umount -l "$sp_dst" 2>/dev/null
+            $BB umount -l "$ROOTFS/system/etc/permissions/$sp_xml" 2>/dev/null
+            echo "!!! S Pen: One UI's Air command could not be mounted; the image's stays (no Bluetooth S Pen)"
+        fi
+    else
+        echo "S Pen: One UI's Air command or its allow list not found; the image's stays"
+    fi
+fi
 # One UI images on a Galaxy A or M phone (0.5.32): the A series' own Samsung Camera (the Galaxy A36's, One UI on
 # Android 17, out/samcam_a36_pull) over the image's, as the other systems' sets give A phones samcam_a.tar. The
 # image's camera is the S26 Ultra's, and on an A phone's sensors it died at launch in its own tables (A17 48f7d45e:
@@ -11602,8 +11804,8 @@ if [ "$ONEUI95_TAB" = 1 ]; then
     fi
     if [ "${ONEOS_ONEUI_FLOATING:-1}" = 1 ]; then
         oneui95_tab_features() {
-            local input="$1" output="$2"
-            awk '
+            local input="$1" output="$2" own="$3"
+            awk -v own="$own" '
                 function set_feature(key, value) {
                     if (!(key in values)) order[++count] = key
                     values[key] = value
@@ -11617,6 +11819,15 @@ if [ "$ONEUI95_TAB" = 1 ]; then
                 }
                 function print_feature(key) {
                     print "    <" key ">" values[key] "</" key ">"
+                }
+                # 2026-12-09 (Tab S8 Ultra, owner: "remove the s26 ultra settings, like ... change resolution"): the
+                # S26 Ultra hardware entries in the image list. The tablet value wins, and an entry the tablet
+                # does not have goes: Screen resolution (DYN_RESOLUTION_CONTROL WQHD,FHD,HD), the S Pen garage and
+                # version, wireless charging and PowerShare, the punch hole, the FCC id and rating, eSIM slot switch,
+                # the SIOP thermal policy and the panel (LCD_) entries. No apostrophes here: this is inside sh quotes.
+                function hw(k) {
+                    return k ~ /^SEC_FLOATING_FEATURE_(LCD_|BATTERY_SUPPORT_WIRELESS|COMMON_CONFIG_DYN_RESOLUTION_CONTROL$|COMMON_CONFIG_EMBEDDED_SIM|LOCKSCREEN_CONFIG_PUNCHHOLE|SETTINGS_CONFIG_(FCC_ID|SPEN_FCC_ID|ELECTRIC_RATED_VALUE)$|SYSTEM_CONFIG_SIOP_POLICY_FILENAME$)/ ||
+                           k ~ /_(BLE_)?SPEN(_|$)/
                 }
                 BEGIN {
                     taskbar = "SEC_FLOATING_FEATURE_LAUNCHER_SUPPORT_TASKBAR"
@@ -11636,6 +11847,11 @@ if [ "$ONEUI95_TAB" = 1 ]; then
                         set_feature(key, content)
                     else if (key ~ /^SEC_FLOATING_FEATURE_LCD_CONFIG_/ || key ~ /^SEC_FLOATING_FEATURE_SIP_/)
                         set_feature(key, content)
+                    else if (hw(key) && !(key in hw_own)) {
+                        # The same list of the tablet first (own: 1 vendor, 2 system): the two differ (S Pen version).
+                        set_feature(key, content)
+                        if (FILENAME == ARGV[own]) hw_own[key] = 1
+                    }
                     next
                 }
                 {
@@ -11647,6 +11863,7 @@ if [ "$ONEUI95_TAB" = 1 ]; then
                         written[key] = 1
                         next
                     }
+                    if (key != "" && hw(key)) { dropped++; next }
                     if ($0 ~ /<\/SecFloatingFeatureSet>/) {
                         for (i = 1; i <= count; i++)
                             if (!(order[i] in written)) print_feature(order[i])
@@ -11660,12 +11877,12 @@ if [ "$ONEUI95_TAB" = 1 ]; then
         t9_vendor="$STAGE/data/oneos_floating_feature.xml"
         t9_system="$STAGE/data/oneos_system_floating_feature.xml"
         if [ -s "$t9_vendor" ] && [ -s "$t9_system" ] &&
-           oneui95_tab_features "$t9_vendor" "$t9_vendor.t9" &&
-           oneui95_tab_features "$t9_system" "$t9_system.t9" &&
+           oneui95_tab_features "$t9_vendor" "$t9_vendor.t9" 1 &&
+           oneui95_tab_features "$t9_system" "$t9_system.t9" 2 &&
            chown 0:0 "$t9_vendor.t9" "$t9_system.t9" &&
            chmod 644 "$t9_vendor.t9" "$t9_system.t9"; then
             mv -f "$t9_vendor.t9" "$t9_vendor" && mv -f "$t9_system.t9" "$t9_system" &&
-                echo "Floating features: Galaxy Tab tablet, LCD, HoneyBoard SIP and AI 20271 floor applied"
+                echo "Floating features: Galaxy Tab tablet, LCD, HoneyBoard SIP and AI 20271 floor applied; the tablet's own hardware entries in place of the S26 Ultra's (no Screen resolution)"
         else
             echo "!!! Floating features: could not apply the Galaxy Tab profile to both files"
         fi

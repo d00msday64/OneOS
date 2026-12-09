@@ -277,7 +277,6 @@ class StatusHomeFragment : Fragment(R.layout.home_content) {
         if (view != null && SessionPrefs.newLook(requireContext()) != newLook) { requireActivity().recreate(); return }
         // Back from Settings (screen lock removed?), from the root app, or a new open: read again.
         Readiness.onResume(requireContext())
-        AppUpdater.check(requireContext())
         redraw()
     }
 

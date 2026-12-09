@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Unofficial (2026-12-09, Tab S8 Ultra, One UI 9.5): Settings without the S26 Ultra's Privacy Display. Settings
+     shows Display > Privacy display when its own bool config_pd_enable is true (Rune.supportPDSettings), which
+     One UI 9.5 ships as true; the framework's Privacy Display is already off (oneui_no_privacy_display.py) and a
+     Galaxy Tab panel has none. Static product RRO for One UI 9.5 on a Galaxy Tab (guest_prepare.sh, ONEUI95_TAB);
+     scripts/build-tab-rro.sh builds switcher/assets/OneOSTabSettings.apk. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="oneos.overlay.tab.settings">
+    <application android:hasCode="false"/>
+    <overlay android:targetPackage="com.android.settings"
+        android:isStatic="true"
+        android:priority="101"/>
+</manifest>

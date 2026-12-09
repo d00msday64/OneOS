@@ -1081,9 +1081,13 @@ object PackageSets {
         files = (ONEUI95.files - CAM95_FW.toSet() - SHELL95) + A16_EXTRA_PAYLOADS.map { PackageFile("${it}_payload.img", FileRole.APEX_PAYLOAD) } +
             A16_SAMSUNG_PAYLOADS.map { PackageFile("samsung.${it}_payload.img", FileRole.APEX_PAYLOAD) } +
             PackageFile(A17_CONNECTIVITY_NATIVE, FileRole.GUEST_FIX) + PackageFile("framework_patched_oneui8.jar", FileRole.GUARD_JAR) +
-            PackageFile("framework_patched_oneui85.jar", FileRole.GUARD_JAR) + PackageFile("service-bluetooth_patched.jar", FileRole.GUARD_JAR),
+            PackageFile("framework_patched_oneui85.jar", FileRole.GUARD_JAR) + PackageFile("service-bluetooth_patched.jar", FileRole.GUARD_JAR) +
+            // Unofficial (2026-12-09, Tab S8): framework_patched_oneui8.jar with CoreRune's multi-split flags set on a
+            // tablet (switcher/patches/tab_multi_split, scripts/build-tab-multi-split.sh): three apps in split screen.
+            // guest_prepare.sh binds it in that jar's place on a Galaxy Tab only, after checking both hashes.
+            PackageFile("framework_patched_oneui8_tab.jar", FileRole.FRAMEWORK_JAR),
         omitted = listOf(TETHERING),
-        approxBytes = ONEUI95.approxBytes - 372_736L - 58981151L + 98672640L - 29175808L + 20684800L + 68848L + 58981599L + 58981391L + 1_246_869L + 613_511L, // r10: One UI 9.5 beta 2 files; r11: service-bluetooth_patched.jar
+        approxBytes = ONEUI95.approxBytes - 372_736L - 58981151L + 98672640L - 29175808L + 20684800L + 68848L + 58981599L + 58981391L + 1_246_869L + 613_511L + 59_042_012L, // r10: One UI 9.5 beta 2 files; r11: service-bluetooth_patched.jar; Tab S8: framework_patched_oneui8_tab.jar
     )
 
     /**

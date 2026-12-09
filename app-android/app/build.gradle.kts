@@ -226,6 +226,13 @@ val sessionScripts: Map<String, File> = linkedMapOf(
     "OneOSTabS9FeBrightness.apk" to File(repoRoot, "switcher/assets/OneOSTabS9FeBrightness.apk"),
     // Unofficial: DeX on the built-in screen for One UI 9.5 on a Galaxy Tab (switcher/overlays/tab_desktop).
     "OneOSTabDesktop.apk" to File(repoRoot, "switcher/assets/OneOSTabDesktop.apk"),
+    // Unofficial (2026-12-09): One UI 9.5 on a Galaxy Tab without the S26 Ultra's Privacy display (switcher/overlays/tab_settings)
+    // and the Tab S8 Ultra's fingerprint light tables (switcher/overlays/tab_s8u_fingerprint); scripts/build-tab-rro.sh.
+    "OneOSTabSettings.apk" to File(repoRoot, "switcher/assets/OneOSTabSettings.apk"),
+    "OneOSTabS8uFingerprint.apk" to File(repoRoot, "switcher/assets/OneOSTabS8uFingerprint.apk"),
+    // Unofficial (2026-12-09): One UI 9.5's Settings without Screen resolution on a Galaxy Tab, a byte patch of its
+    // SecSettings.apk (switcher/patches/tab_settings_resolution/make_patch.py) that guest_prepare.sh applies to a copy.
+    "oneos_tab_settings.patch" to File(repoRoot, "switcher/assets/oneos_tab_settings.patch"),
     // Tab S9 FE (SM-X510) One UI 9.5 host SamsungCamera OneUiVersion compat shim (switcher/overlays/tab_s9_fe_cam_compat).
     "OneOSTabS9FeCamCompat.jar" to File(repoRoot, "switcher/assets/OneOSTabS9FeCamCompat.jar"),
     // 0.5.62: Samsung Camera OneUiVersion shims for cameras without One UI 9.5 (S26 Ultra R1853; switcher/overlays/samcam_oneui_compat).
@@ -424,7 +431,9 @@ abstract class OneOsFilesTask : DefaultTask() {
                 val publishedBytes = publishedSizes[sum]
                 // Remote files are pinned by the set manifest; no OEM build folder is needed
                 // (a contributor's checkout). Where the folder exists, it is checked as before.
-                if (!pack && !dir.isDirectory && n !in omitted && ids[sum] != null && publishedBytes != null) {
+                // Unofficial (Tab S8, 2026-12-09): a folder that holds only the files rebuilt locally (packLocal) takes
+                // the others from their remote sources too.
+                if (!pack && (!dir.isDirectory || (packLocal.get() && !f.isFile)) && n !in omitted && ids[sum] != null && publishedBytes != null) {
                     sizes[sum] = publishedBytes
                     remote[sum] = ids.getValue(sum)
                     continue

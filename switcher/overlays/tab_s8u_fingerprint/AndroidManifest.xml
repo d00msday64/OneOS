@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Unofficial (2026-12-09, Tab S8 Ultra, One UI 9.5): the in-display (optical) fingerprint sensor's light.
+     Enrolling lights the finger through Samsung's mask window, whose level SemDisplaySolutionManagerService
+     reads from config_Screen_Brightness_Nits_Value. The S26 Ultra's sensor is ultrasonic and its RRO leaves that
+     table at the framework's one-entry placeholder, so getAlphaMaskLevel threw ArrayIndexOutOfBoundsException
+     (length=1; index=67) and every touch ended as TOO_FAST ("press a little longer"). The tablet's own tables
+     (One UI 8's gts8uxxx product RRO, 396 entries) go back in. Static product RRO for One UI 9.5 on the Tab S8
+     Ultra only (guest_prepare.sh); scripts/build-tab-rro.sh builds switcher/assets/OneOSTabS8uFingerprint.apk. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="oneos.overlay.tab.s8u.fingerprint">
+    <application android:hasCode="false"/>
+    <overlay android:targetPackage="android"
+        android:isStatic="true"
+        android:priority="102"/>
+</manifest>
