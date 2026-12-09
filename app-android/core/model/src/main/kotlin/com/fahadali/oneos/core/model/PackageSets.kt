@@ -1083,7 +1083,8 @@ object PackageSets {
             PackageFile(A17_CONNECTIVITY_NATIVE, FileRole.GUEST_FIX) + PackageFile("framework_patched_oneui8.jar", FileRole.GUARD_JAR) +
             PackageFile("framework_patched_oneui85.jar", FileRole.GUARD_JAR) + PackageFile("service-bluetooth_patched.jar", FileRole.GUARD_JAR) +
             // Unofficial (2026-12-09, Tab S8): framework_patched_oneui8.jar with CoreRune's multi-split flags set on a
-            // tablet (switcher/patches/tab_multi_split, scripts/build-tab-multi-split.sh): three apps in split screen.
+            // tablet (switcher/patches/tab_multi_split, scripts/build-tab-multi-split.sh): three apps in split screen; and
+            // (pad8test22) the in-display fingerprint sensor registered as optical, as the Tab's own framework does.
             // guest_prepare.sh binds it in that jar's place on a Galaxy Tab only, after checking both hashes.
             PackageFile("framework_patched_oneui8_tab.jar", FileRole.FRAMEWORK_JAR),
         omitted = listOf(TETHERING),

@@ -43,6 +43,8 @@ import com.fahadali.oneos.session.StageCheck
 internal object FixActions {
     /** The app's own update (0.4.42): what it downloads and does, then root installs it ([AppUpdater]). */
     fun confirmAppUpdate(a: FragmentActivity) {
+        // Tab S8 fork: a newer fork release opens its page in the browser (nothing is downloaded or installed).
+        if (com.fahadali.oneos.session.AppUpdater.openForkRelease(a)) return
         val st = com.fahadali.oneos.session.AppUpdater.state
         val next = st.update ?: return
         // Without root (0.4.45) Android's installer waits for the user: open it again, no second download.

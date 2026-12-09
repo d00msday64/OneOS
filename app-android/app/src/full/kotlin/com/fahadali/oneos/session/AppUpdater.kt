@@ -86,13 +86,20 @@ object AppUpdater : BackgroundJob<AppUpdater.State>(State(), "oneos-update") {
 
     /**
      * Off in the Tab S8 fork: update.json names upstream's APK, which would replace this build
-     * and drop the fork's tablet patches. No check runs, so Home never offers an update.
+     * and drop the fork's tablet patches. [check] reads the fork's own releases instead ([checkFork]).
      */
     private const val ENABLED = false
 
+    /**
+     * The fork's newer release on offer ([checkFork]): Update opens this page in the browser, nothing is
+     * downloaded or installed. Null when there is none.
+     */
+    @Volatile var forkReleaseUrl: String? = null
+        private set
+
     /** Reads update.json unless it was read in the last hours ([force]: now). */
     fun check(ctx: Context, force: Boolean = false) {
-        if (!ENABLED) return
+        if (!ENABLED) { checkFork(ctx, force); return }
         if (state.busy) return
         val app = ctx.applicationContext
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -117,6 +124,44 @@ object AppUpdater : BackgroundJob<AppUpdater.State>(State(), "oneos-update") {
             val keep = u?.takeIf { it.newerThan(BuildConfig.VERSION_CODE) }?.let { setOf("OneOS-${it.versionCode}.part", APK) }.orEmpty()
             dir(app).listFiles()?.filter { it.name !in keep }?.forEach { it.delete() }
         }
+    }
+
+    /**
+     * The Tab S8 fork's update notice ([com.fahadali.oneos.core.model.ForkRelease]): the fork's release list on
+     * GitHub, at most every few hours ([force]: now); a newer `v…-tab-s8.<n>` than this build's
+     * [BuildConfig.FORK_RELEASE] is offered as an update whose Update button opens its release page. A test build
+     * (FORK_RELEASE 0) does not check. A failed check stays quiet: Home shows no error for it.
+     */
+    private fun checkFork(ctx: Context, force: Boolean) {
+        if (BuildConfig.FORK_RELEASE <= 0 || state.busy) return
+        val prefs = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        if (!force && state.phase != Phase.IDLE && now - prefs.getLong("fork_checked", 0) < CHECK_EVERY_MS) return
+        update(state.copy(phase = Phase.CHECKING, message = null))
+        executor.execute {
+            val r = runCatching {
+                val arr = org.json.JSONArray(fetchText(com.fahadali.oneos.core.model.ForkRelease.API_URL, 1 shl 20))
+                val tags = (0 until arr.length()).map { arr.getJSONObject(it) }
+                    .filter { !it.optBoolean("draft", false) }.map { it.optString("tag_name") }
+                com.fahadali.oneos.core.model.ForkRelease.offer(tags, BuildConfig.FORK_RELEASE)
+            }
+            prefs.edit().putLong("fork_checked", now).apply()
+            val rel = r.getOrNull()
+            forkReleaseUrl = rel?.url
+            update(
+                if (rel == null) State(if (r.isSuccess) Phase.CURRENT else Phase.FAILED) // FAILED without an update: nothing shown
+                // Shown by Home and Systems as an app update: a versionCode above this build's, no APK to fetch.
+                else State(Phase.AVAILABLE, AppUpdate(BuildConfig.VERSION_CODE + 1, rel.versionName, rel.url, 0L, "")),
+            )
+        }
+    }
+
+    /** Opens the fork's newer release page ([forkReleaseUrl]); false when there is none or no browser. */
+    fun openForkRelease(ctx: Context): Boolean {
+        val url = forkReleaseUrl ?: return false
+        return runCatching {
+            ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.isSuccess
     }
 
     fun canInstall(): Boolean =
@@ -261,14 +306,14 @@ object AppUpdater : BackgroundJob<AppUpdater.State>(State(), "oneos-update") {
         }
     }
 
-    private fun fetchText(url: String): String {
+    private fun fetchText(url: String, max: Int = 4096): String {
         val c = URL(url).openConnection() as HttpURLConnection
         c.connectTimeout = 20_000
         c.readTimeout = 20_000
         c.instanceFollowRedirects = true
         try {
             if (c.responseCode != HttpURLConnection.HTTP_OK) throw IOException("HTTP ${c.responseCode}")
-            return c.inputStream.use { it.readNBytes(4097) }.toString(Charsets.UTF_8)
+            return c.inputStream.use { it.readNBytes(max + 1) }.toString(Charsets.UTF_8)
         } finally {
             c.disconnect()
         }

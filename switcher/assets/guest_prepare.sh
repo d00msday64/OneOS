@@ -6124,13 +6124,14 @@ fi
 # stopped at two apps. framework_patched_oneui8_tab.jar (oneui95-a16 set; switcher/patches/tab_multi_split) is
 # framework_patched_oneui8.jar with those flags set when ro.build.characteristics says tablet; on a Galaxy Tab it is
 # bound in that jar's place, only when both are the exact builds (hashes below). ONEOS_GUEST_TAB_MULTI_SPLIT=0 keeps
-# framework_patched_oneui8.jar.
+# framework_patched_oneui8.jar. pad8test22: the same jar also registers the in-display fingerprint sensor as optical
+# (TabOpticalFp; the S26's framework said ultrasonic, so the sensor spot never lit up and enrollment failed).
 if [ "$ONEUI95_TAB" = 1 ] && [ "$CAM_FW" = framework_patched_oneui8.jar ] && [ "${ONEOS_GUEST_TAB_MULTI_SPLIT:-1}" = 1 ] &&
    [ -f "$STAGE/framework_patched_oneui8_tab.jar" ]; then
     if [ "$($BB sha256sum "$STAGE/framework_patched_oneui8.jar" | cut -d' ' -f1)" = 2c0255146b3e2b0268977050674dcf6d0971338e2dd1af247d8048d7297e97cc ] &&
-       [ "$($BB sha256sum "$STAGE/framework_patched_oneui8_tab.jar" | cut -d' ' -f1)" = 879b32a0c128cfcdcf356ec92c60739e5f42d4892442356e5c9678220a0f07ba ]; then
+       [ "$($BB sha256sum "$STAGE/framework_patched_oneui8_tab.jar" | cut -d' ' -f1)" = d29aeeda1a8d5ab0d9e5d80e7656d6313cfd3cac070130a81a9e14f9f64f006d ]; then
         CAM_FW=framework_patched_oneui8_tab.jar
-        echo "One UI 9.5 on a Galaxy Tab: framework with the tablet multi-split flags (framework_patched_oneui8_tab.jar: three apps in split screen)"
+        echo "One UI 9.5 on a Galaxy Tab: framework with the tablet multi-split flags and an optical fingerprint sensor (framework_patched_oneui8_tab.jar)"
     else
         echo "!!! One UI 9.5 on a Galaxy Tab: framework_patched_oneui8_tab.jar or its base is not the expected build; two-app split screen"
     fi
@@ -11243,6 +11244,23 @@ if [ "$ONEUI95_TAB" = 1 ] && [ "${ONEOS_GUEST_TAB_SPEN:-1}" = 1 ]; then
                 echo "S Pen: Air command's data cleared (another Air command than last session)"
             fi
             echo "S Pen: One UI's own Air command with Bluetooth S Pen support ($sp_id)"
+            # pad8test21: the image has no default grants for Air command, so its BLUETOOTH_CONNECT/SCAN/ADVERTISE
+            # stayed denied ("BleStandAloneModeEnabler: denied bluetooth permissions are existed", BLE_NOT_ENABLED,
+            # the pen never connected). One UI's grant file goes into the image's default-permissions. Android reads
+            # it when it grants defaults (first boot of the system); an existing guest got them by pm grant.
+            sp_dp=default-permissions-com.samsung.android.service.aircommand.xml
+            sp_dpd="$ROOTFS/system/etc/default-permissions"
+            if [ -f "/system/etc/default-permissions/$sp_dp" ] && [ -d "$sp_dpd" ] && [ ! -L "$sp_dpd" ] &&
+               [ ! -e "$sp_dpd/$sp_dp" ]; then
+                cp "/system/etc/default-permissions/$sp_dp" "$sp_dir.grants.xml" && chmod 644 "$sp_dir.grants.xml" &&
+                    $BB chcon u:object_r:system_file:s0 "$sp_dir.grants.xml" 2>/dev/null
+                if [ -f "$sp_dir.grants.xml" ] && farm_dir "$sp_dpd" "$STAGE/aircommand_defperm_farm" "$sp_dp" &&
+                   $BB mount --bind "$sp_dir.grants.xml" "$sp_dpd/$sp_dp"; then
+                    echo "S Pen: One UI's default Bluetooth grants for Air command in system/etc/default-permissions"
+                else
+                    echo "!!! S Pen: Air command's default grants not added (its Bluetooth permissions may stay denied)"
+                fi
+            fi
         else
             $BB umount -l "$sp_dst" 2>/dev/null
             $BB umount -l "$ROOTFS/system/etc/permissions/$sp_xml" 2>/dev/null

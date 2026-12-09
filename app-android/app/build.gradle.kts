@@ -661,6 +661,12 @@ android {
             ?.takeIf { Regex("[0-9a-f]{32,128}").matches(it) }.orEmpty()
         buildConfigField("String", "REPORT_URL", "\"$reportUrl\"")
         buildConfigField("String", "REPORT_KEY", "\"$reportKey\"")
+        // Unofficial (Tab S8 fork): -Poneos.forkRelease=<n> for the release tagged v<version>-tab-s8.<n>; Home then
+        // links to a newer fork release (ForkRelease). 0 (test builds): no check.
+        val forkRelease = (findProperty("oneos.forkRelease") as String?)?.trim()?.takeIf { it.isNotEmpty() }?.let {
+            it.toIntOrNull()?.takeIf { n -> n in 1..9999 } ?: throw GradleException("oneos.forkRelease: '$it' is not a release number")
+        } ?: 0
+        buildConfigField("int", "FORK_RELEASE", "$forkRelease")
     }
 
     // One codebase, two apps (docs/app/DESIGN.md, 0.3.4): "full" is OneOS, the app

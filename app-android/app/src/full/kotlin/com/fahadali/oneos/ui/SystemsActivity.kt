@@ -353,6 +353,7 @@ class SystemsFragment : Fragment() {
         // New look: after a shared return the drum is frozen for a moment; it turns again once it is redrawn.
         if (newLook && !navigatingAway) { spin?.start(); chooser?.start() }
         Readiness.onResume(requireContext())
+        com.fahadali.oneos.session.AppUpdater.check(requireContext()) // Tab S8 fork: the fork's own releases
         if (navigatingAway) {
             // Keep the mapped source attached until the 280 ms shared return finishes.
             view?.postDelayed({
