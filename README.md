@@ -42,7 +42,7 @@ Tested on the Galaxy Tab S8 Ultra 5G. Switching back to One UI 8 works cleanly f
 
 | Works | Doesn't work / known issues |
 |---|---|
-| Wi-Fi, Bluetooth, sound, GPS, charging | Fingerprint: not supported (see below) |
+| Wi-Fi, Bluetooth, sound, GPS, charging | In-display fingerprint (Tab S8+/Ultra): not supported (see below) |
 | 5G mobile data and calls | Air command: no settings page (the pop-up menu works) |
 | S Pen and hover, keyboard cover, S Pen Bluetooth (Air actions) | |
 | Split screen with 3 apps | |
@@ -62,6 +62,10 @@ no such code. The spot stays dark, every scan is too dark, and enrollment fails.
 optical phones (lighting the panel's `local_hbm` directly, Galaxy A36) doesn't apply: this panel has
 no `local_hbm`. This fork does register the sensor as optical, so everything up to the panel works. Use
 a PIN, pattern or password in One UI 9.5; the fingerprint works as usual in One UI 8.
+
+The base Tab S8 (SM-X700/X706) has its sensor in the power button instead, which needs no light, so its
+fingerprint should work in One UI 9.5 (upstream tested a side-key sensor on the Z Fold8 Ultra). Not tested
+on a Tab S8 yet: reports welcome.
 
 Battery on the Tab S8 Ultra 5G: about 15 %/h watching 4K YouTube, 6.6 %/h with AOD on, 1-2 %/h with the screen off.
 Samsung's software update is turned off inside One UI 9.5, because it offered the tablet's real One UI 8
