@@ -26,13 +26,39 @@
 
 ### Supported systems
 
-| System | Image | Status on the Tab S8 Ultra 5G |
-|---|---|---|
-| **ColorOS 17 for tablets** | OnePlus Pad 4 build, setup `oxygen17pad-a16` | Works: screen, brightness, Wi-Fi, Bluetooth, sound, touch and S Pen, cameras, 60/120 Hz, two-pane Settings. Open: online-only themes, some first-run lag. |
-| **One UI 9.5** | Galaxy S26 Ultra build, setup `oneui95-a16` | Works: Wi-Fi, Bluetooth, 5G data and calls, sound, S Pen and hover, keyboard cover, cameras (the tablet's own Samsung Camera), 60/120 Hz, brightness and AOD, GPS, Play Store, rotation, DeX on the tablet's own screen and wireless DeX. Not working: fingerprint enrollment, split screen with 3 apps (2 only), Air command settings. |
-| OxygenOS 16 | upstream's choice for this tablet | Offered, not tested here. |
+Tested on the Galaxy Tab S8 Ultra 5G. Switching back to One UI 8 works cleanly from both systems.
 
-Switching back to One UI 8 works cleanly from both systems.
+#### ColorOS 17 for tablets (OnePlus Pad 4 build, setup `oxygen17pad-a16`)
+
+| Works | Doesn't work / known issues |
+|---|---|
+| Boot and tablet layout, two-pane Settings | Online-only themes (region-locked) |
+| Brightness, 60/120 Hz | Some lag on the first start |
+| Wi-Fi, Bluetooth, sound | Occasional CPU spikes |
+| Touch, S Pen, cameras | The camera cutout covers the top of the pill |
+| Back key, glow effects, OPPO app features | |
+
+#### One UI 9.5 (Galaxy S26 Ultra build, setup `oneui95-a16`)
+
+| Works | Doesn't work / known issues |
+|---|---|
+| Wi-Fi, Bluetooth, sound, GPS, charging | Fingerprint: enrollment fails |
+| 5G mobile data and calls | Split screen: 2 apps instead of 3 |
+| S Pen and hover, keyboard cover | Air command: no settings page (the pop-up menu works) |
+| Cameras, front and back (the tablet's own Samsung Camera) | |
+| 60 Hz and 120 Hz (Motion smoothness) | |
+| Brightness, auto-brightness, AOD, lock screen, power key | |
+| Rotation, multitasking, pop-up windows | |
+| DeX on the tablet's own screen, wireless DeX | |
+| Play Store, downloads, Google sign-in | |
+
+Battery on the Tab S8 Ultra 5G: about 15 %/h watching 4K YouTube, 6.6 %/h with AOD on, 1-2 %/h with the screen off.
+Samsung's software update is turned off inside One UI 9.5, because it offered the tablet's real One UI 8
+firmware. **Never install a firmware update from inside a OneOS system.**
+
+#### OxygenOS 16
+
+Upstream's own choice for this tablet. It's offered but not tested with this fork.
 
 ### Supported devices
 
