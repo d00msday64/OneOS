@@ -42,15 +42,26 @@ Tested on the Galaxy Tab S8 Ultra 5G. Switching back to One UI 8 works cleanly f
 
 | Works | Doesn't work / known issues |
 |---|---|
-| Wi-Fi, Bluetooth, sound, GPS, charging | Fingerprint: enrollment fails |
-| 5G mobile data and calls | Split screen: 2 apps instead of 3 |
-| S Pen and hover, keyboard cover | Air command: no settings page (the pop-up menu works) |
+| Wi-Fi, Bluetooth, sound, GPS, charging | Fingerprint: not supported (see below) |
+| 5G mobile data and calls | Air command: no settings page (the pop-up menu works) |
+| S Pen and hover, keyboard cover, S Pen Bluetooth (Air actions) | |
+| Split screen with 3 apps | |
 | Cameras, front and back (the tablet's own Samsung Camera) | |
 | 60 Hz and 120 Hz (Motion smoothness) | |
 | Brightness, auto-brightness, AOD, lock screen, power key | |
 | Rotation, multitasking, pop-up windows | |
 | DeX on the tablet's own screen, wireless DeX | |
 | Play Store, downloads, Google sign-in | |
+
+**Why the fingerprint doesn't work in One UI 9.5:** the Tab S8+ and Ultra have an optical in-display sensor.
+It needs the screen to light the spot under your finger at high brightness during each scan. On this
+tablet's panel, only the display driver can do that, when SurfaceFlinger flags the frame: One UI 8's
+SurfaceFlinger recognises the fingerprint mask window ("FP Maskview") and adds that flag. One UI 9.5 is
+the Galaxy S26 Ultra's build, whose sensor is ultrasonic and needs no light, so its SurfaceFlinger has
+no such code. The spot stays dark, every scan is too dark, and enrollment fails. Upstream's fix for
+optical phones (lighting the panel's `local_hbm` directly, Galaxy A36) doesn't apply: this panel has
+no `local_hbm`. This fork does register the sensor as optical, so everything up to the panel works. Use
+a PIN, pattern or password in One UI 9.5; the fingerprint works as usual in One UI 8.
 
 Battery on the Tab S8 Ultra 5G: about 15 %/h watching 4K YouTube, 6.6 %/h with AOD on, 1-2 %/h with the screen off.
 Samsung's software update is turned off inside One UI 9.5, because it offered the tablet's real One UI 8
@@ -90,6 +101,12 @@ model that isn't listed yet, the cameras in One UI 9.5 likely won't work.
   with a OneUiVersion shim, DeX on the built-in screen is enabled (desktop-mode overlay +
   `quick_panel_button`), and Samsung's software update is turned off inside the guest, because it
   offered the tablet's real firmware.
+- **One UI 9.5 on a tablet:** three apps in split screen (CoreRune's tablet flags in the patched
+  framework), Screen resolution and Privacy display removed from Settings, the tablet's own hardware
+  keys and fingerprint brightness tables, the in-display fingerprint sensor registered as optical, and
+  the tablet's own Air command with its Bluetooth permissions (the S Pen connects).
+- **Updates:** the app no longer installs upstream's updates (they would replace this fork and drop its
+  tablet fixes). It checks this fork's releases instead and links to a newer one.
 - **ColorOS 17 Pad:** brightness bridge, adaptive refresh, app-feature import, tablet launcher layout,
   two-pane Settings.
 
@@ -101,6 +118,9 @@ The tester build that offers these systems, from `app-android/` (Java 21, Androi
 ./gradlew :app:assembleFullDebug -Poneos.series=s25 -Poneos.a17OnA16=true -Poneos.colorOsOnA16=true \
     -Poneos.a17OnA16Suffix=tabs8 -Poneos.packLocal=true -Poneos.extraSets=oxygen17pad-a16,oneui95-a16
 ```
+
+For a release, add `-Poneos.forkRelease=<n>` with the number of its tag `v<version>-tab-s8.<n>`. The app
+then offers only newer fork releases. A build without it doesn't check for updates.
 
 The rest of this README is upstream's.
 
