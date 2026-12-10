@@ -11668,6 +11668,33 @@ if grep -q '^ro.build.version.oneui=' "$ROOTFS/system/build.prop" 2>/dev/null &&
         fi
         rm -f "$SFO.tmp"
     fi
+    # The fingerprint sensor's position for One UI images (12-10, report 2851c4f0, base Tab S8 SM-X706 on the
+    # S26 Ultra's One UI 9.5): the guest's SystemUI reads /sys/class/fingerprint/fingerprint/position at every
+    # start (CentralSurfacesImpl.start -> DeviceState.setInDisplayFingerprintSensorPosition, Float.parseFloat on its
+    # first field) whatever the sensor. One UI 8 on the same tablet never reads it, as the sensor is in the side key. That
+    # tablet's driver gives the unfilled placeholder "${fps_position}" there, followed by junk bytes, so
+    # SystemUI died with NumberFormatException on every start (25 crashes in 100 s), never put up a status bar or the
+    # lock screen, and the guest went back after 150 s of black screen. When the phone's value is not a list of numbers,
+    # the guest gets a well-formed one (an in-display phone's layout: bottom margin, centre offset, area and
+    # sensor sizes in mm) bound over the node in its namespace only (guest_start.sh). The framework still takes the
+    # sensor's kind from the HAL, so the side key stays a side key. ONEOS_GUEST_FP_POSITION=<value> picks another
+    # value; ONEOS_GUEST_FP_POSITION_FIX=0 leaves the phone's.
+    FPOS_FILE="$STAGE/data/oneos_fp_position"
+    rm -f "$FPOS_FILE"
+    if [ "$GUEST_ONEUI" = 1 ] && [ "${ONEOS_GUEST_FP_POSITION_FIX:-1}" = 1 ] && [ -e /sys/class/fingerprint/fingerprint/position ]; then
+        FPOS_HOST=$(head -c 256 /sys/class/fingerprint/fingerprint/position 2>/dev/null | head -n 1 | tr -cd ' -~')
+        if printf '%s\n' "$FPOS_HOST" | grep -Eq '^ *-?[0-9]+(\.[0-9]+)?( *, *-?[0-9]+(\.[0-9]+)?){3,} *$'; then
+            echo "Fingerprint position: the phone's ('$FPOS_HOST') left to the guest"
+        else
+            FPOS_NEW=${ONEOS_GUEST_FP_POSITION:-14.80,0.00,9.00,9.00,14.80,14.80,12.00,12.00,5.00}
+            if printf '%s\n' "$FPOS_NEW" > "$FPOS_FILE"; then
+                chown 0:0 "$FPOS_FILE"; chmod 444 "$FPOS_FILE"
+                echo "Fingerprint position: the phone gives '$(printf '%s' "$FPOS_HOST" | cut -c1-40)', not numbers; the guest gets '$FPOS_NEW' (its SystemUI parses it at start)"
+            else
+                echo "!!! Fingerprint position: could not write $FPOS_FILE; the guest's SystemUI may crash at start"
+            fi
+        fi
+    fi
 fi
 # The S26 Ultra donor does not describe the Fold8's cover or wide inner screen.
 # Home (TouchWizHome 18.5.00.113) reads the FOLD and LANDSCAPE_FOLD flags before

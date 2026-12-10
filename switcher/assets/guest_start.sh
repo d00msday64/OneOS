@@ -226,6 +226,22 @@ if [ -f /data/oneos_system_floating_feature.xml ] && [ -f /system/etc/floating_f
     $BB mount --bind /data/oneos_system_floating_feature.xml /system/etc/floating_feature.xml && \
         echo "[Pivoted Root] Floating features: the image's /system/etc list with the phone's camera lines bound"
 fi
+# The fingerprint sensor's position, when the phone's is not a list of numbers (guest_prepare.sh, 12-10: the
+# base Tab S8's driver gives "${fps_position}" and One UI 9.5's SystemUI died parsing it on every start).
+# The bind goes on the real node, not the class symlink, and stays in this namespace (/ is rprivate).
+# It keeps the node's own label so the readers sysfs allows can still read it; system_file if the label won't take.
+if [ -f /data/oneos_fp_position ] && [ -e /sys/class/fingerprint/fingerprint/position ]; then
+    FPOS_NODE=$($BB readlink -f /sys/class/fingerprint/fingerprint/position 2>/dev/null)
+    [ -n "$FPOS_NODE" ] || FPOS_NODE=/sys/class/fingerprint/fingerprint/position
+    FPOS_CTX=$(ls -Z "$FPOS_NODE" 2>/dev/null | awk '{ print $1 }')
+    case "$FPOS_CTX" in u:object_r:*) chcon "$FPOS_CTX" /data/oneos_fp_position 2>/dev/null || FPOS_CTX='' ;; *) FPOS_CTX='' ;; esac
+    [ -n "$FPOS_CTX" ] || { FPOS_CTX=u:object_r:system_file:s0; chcon "$FPOS_CTX" /data/oneos_fp_position 2>/dev/null; }
+    if $BB mount --bind /data/oneos_fp_position "$FPOS_NODE"; then
+        echo "[Pivoted Root] Fingerprint position: '$(cat /data/oneos_fp_position)' bound over $FPOS_NODE ($FPOS_CTX)"
+    else
+        echo "[Pivoted Root] !!! Fingerprint position: bind over $FPOS_NODE failed; the guest's SystemUI may crash at start"
+    fi
+fi
 if [ -d /data/oneos_cameradata ] && [ -d /system/cameradata ]; then
     chcon -R u:object_r:system_file:s0 /data/oneos_cameradata 2>/dev/null
     $BB mount --bind /data/oneos_cameradata /system/cameradata && \
