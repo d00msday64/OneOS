@@ -117,7 +117,8 @@ class ExperimentalA17OnA16Test {
         // Unofficial (Tab S8 Ultra): OxygenOS 17 for tablets only with its One UI 8 set, and only in a tester build.
         val pad = Images.OXYGEN17_PAD
         assertTrue(Experimental.a17OnA16Pair(36, pad, true, PackageSets.ID_OXYGEN17_PAD_A16))
-        assertFalse(Experimental.a17OnA16Pair(36, pad, true, PackageSets.ID_OXYGEN17_PAD))
+        // Upstream 0.5.65 (Galaxy Tab A9, pull request #482): the regular OxygenOS 17 Pad set is allowed on One UI 8 too.
+        assertTrue(Experimental.a17OnA16Pair(36, pad, true, PackageSets.ID_OXYGEN17_PAD))
         assertFalse(Experimental.a17OnA16Pair(36, pad, false, PackageSets.ID_OXYGEN17_PAD_A16))
         assertFalse(Experimental.a17OnA16Pair(37, pad, true, PackageSets.ID_OXYGEN17_PAD_A16))
         for (t in listOf(a80, a85)) {

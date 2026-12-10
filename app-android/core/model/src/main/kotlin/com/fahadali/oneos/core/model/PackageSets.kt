@@ -1137,7 +1137,8 @@ object PackageSets {
     val OXYGEN17_PAD_A16 = OXYGEN17_PAD.copy(
         id = ID_OXYGEN17_PAD_A16,
         sourceDir = "out/overlays_oxygen17pad_a16_r1",
-        files = OXYGEN17_PAD.files +
+        // Upstream 0.5.65 added samcam.tar (r2) to OXYGEN17_PAD; this set is still made from r1, without it.
+        files = OXYGEN17_PAD.files.filter { it.name != "samcam.tar" } +
             (A16_EXTRA_PAYLOADS + X9U_A16_OWN_PAYLOADS).map { PackageFile("${it}_payload.img", FileRole.APEX_PAYLOAD) } +
             PackageFile(A17_CONNECTIVITY_NATIVE, FileRole.GUEST_FIX) + PackageFile("framework_patched_oneui8.jar", FileRole.GUARD_JAR),
         approxBytes = 592_899_017L,

@@ -55,7 +55,7 @@ class PackageSetsTest {
         // OxygenOS 17 for tablets on One UI 8 (unofficial, Tab S8 Ultra): the Pad set plus the S22 ColorOS set's Android 17 modules, no camera jar.
         val pad16 = PackageSets.OXYGEN17_PAD_A16
         assertEquals(Images.ID_OXYGEN17_PAD, pad16.imageId)
-        assertEquals(PackageSets.OXYGEN17_PAD.files.size + PackageSets.A16_EXTRA_PAYLOADS.size + PackageSets.X9U_A16_OWN_PAYLOADS.size + 2, pad16.files.size)
+        assertEquals(PackageSets.OXYGEN17_PAD.files.count { it.name != "samcam.tar" } + PackageSets.A16_EXTRA_PAYLOADS.size + PackageSets.X9U_A16_OWN_PAYLOADS.size + 2, pad16.files.size)
         assertEquals(FileRole.GUEST_FIX, pad16.file(PackageSets.A17_CONNECTIVITY_NATIVE)?.role)
         assertEquals(FileRole.GUARD_JAR, pad16.file("framework_patched_oneui8.jar")?.role)
         assertTrue(PackageSets.ID_OXYGEN17_PAD_A16 in PackageSets.TESTER_ONLY)
