@@ -2096,6 +2096,33 @@ if { [ -d /system_ext/apex ] && [ -d "$GUEST_SYSTEM_EXT" ]; } || [ $INJ = 1 ] ||
            [ -f /system/priv-app/SamsungCamera/SamsungCamera.apk ] && [ -f "$STAGE/samcam_oneui_compat.txt" ]; then
             s8u_sum=$(sha256sum /system/priv-app/SamsungCamera/SamsungCamera.apk 2>/dev/null | cut -d' ' -f1)
             s8u_cls=$(awk -v h="$s8u_sum" '$1 == h { print $2; exit }' "$STAGE/samcam_oneui_compat.txt")
+            # Unofficial (base Tab S8 SM-X706B, X706BXXUBEZJ3, 179f7986): its camera's sha256 (9708c5ae…) was not
+            # listed, so the S26 Ultra's camera ran and died at every start (QuickSettingView null jb.c0,
+            # BACK_CAMERA_PICTURE_SIZE_TOGGLE_MENU). An unlisted camera's OneUiVersion class (the one with
+            # mOneUiVersionCode, without V9_5) is read with ART's dexdump, once per APK (cached in data/), and is
+            # used when a shim jar for that class name is shipped; the log names the class either way.
+            if [ -n "$s8u_sum" ] && [ -z "$s8u_cls" ]; then
+                s8u_cache="$STAGE/data/oneos_samcam_oneui_cls"
+                s8u_cls=$(awk -v h="$s8u_sum" '$1 == h { print $2; exit }' "$s8u_cache" 2>/dev/null)
+                if [ -z "$s8u_cls" ] && ! grep -q "^$s8u_sum " "$s8u_cache" 2>/dev/null &&
+                   [ -x /apex/com.android.art/bin/dexdump ] && mkdir -p "$STAGE/data"; then
+                    s8u_t="$STAGE/samcam_cls.tmp"; rm -rf "$s8u_t"; mkdir -p "$s8u_t"
+                    for e in $(unzip -l /system/priv-app/SamsungCamera/SamsungCamera.apk 2>/dev/null | awk '$NF ~ /^classes[0-9]*\.dex$/ {print $NF}'); do
+                        unzip -p /system/priv-app/SamsungCamera/SamsungCamera.apk "$e" > "$s8u_t/x.dex" 2>/dev/null || continue
+                        grep -a -q mOneUiVersionCode "$s8u_t/x.dex" 2>/dev/null || continue
+                        s8u_cls=$(/apex/com.android.art/bin/dexdump "$s8u_t/x.dex" 2>/dev/null | awk '
+                            /Class descriptor/ { c = $4; gsub(/^.L|;.$/, "", c) }
+                            /name *: .mOneUiVersionCode./ { cls = c }
+                            /name *: .V9_5./ { v95[c] = 1 }
+                            END { if (cls != "" && !(cls in v95)) { gsub("/", ".", cls); print cls } }')
+                        [ -n "$s8u_cls" ] && break
+                    done
+                    rm -rf "$s8u_t"
+                    echo "$s8u_sum ${s8u_cls:--}" >> "$s8u_cache"
+                fi
+                [ "$s8u_cls" = - ] && s8u_cls=
+                echo "Camera: SamsungCamera.apk $s8u_sum not listed; its OneUiVersion class: ${s8u_cls:-not found (or it knows One UI 9.5)}"
+            fi
             if [ -n "$s8u_sum" ] && [ -n "$s8u_cls" ] && [ -f "$STAGE/OneOSCamOneUiCompat-$s8u_cls.jar" ] &&
                [ ! -L "$STAGE/OneOSCamOneUiCompat-$s8u_cls.jar" ] && mkdir -p "$OV/up/framework" &&
                cp "$STAGE/OneOSCamOneUiCompat-$s8u_cls.jar" "$OV/up/framework/OneOSTabS9FeCamCompat.jar" &&

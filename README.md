@@ -64,8 +64,7 @@ no `local_hbm`. This fork does register the sensor as optical, so everything up 
 a PIN, pattern or password in One UI 9.5; the fingerprint works as usual in One UI 8.
 
 The base Tab S8 (SM-X700/X706) has its sensor in the power button instead, which needs no light, so its
-fingerprint should work in One UI 9.5 (upstream tested a side-key sensor on the Z Fold8 Ultra). Not tested
-on a Tab S8 yet: reports welcome.
+fingerprint works in One UI 9.5: a tester enrolled one on a Tab S8 5G (SM-X706B).
 
 Battery on the Tab S8 Ultra 5G: about 15 %/h watching 4K YouTube, 6.6 %/h with AOD on, 1-2 %/h with the screen off.
 Samsung's software update is turned off inside One UI 9.5, because it offered the tablet's real One UI 8
@@ -85,7 +84,7 @@ All Tab S8 models use the same chip (Snapdragon 8 Gen 1, SM8450) and get the sam
 | Galaxy Tab S8 Ultra (Wi-Fi) | SM-X900 | Enabled, not tested |
 | Galaxy Tab S8+ 5G | SM-X806 | Enabled, not tested |
 | Galaxy Tab S8+ (Wi-Fi) | SM-X800 | Enabled, not tested |
-| Galaxy Tab S8 5G | SM-X706 | Enabled, not tested |
+| Galaxy Tab S8 5G | SM-X706 | Tested by a user (One UI 9.5 starts, side-key fingerprint works; camera fix in tab-s8.4) |
 | Galaxy Tab S8 (Wi-Fi) | SM-X700 | Enabled, not tested |
 
 Requirements: One UI 8, an unlocked bootloader and KernelSU root. US carrier models with a locked
