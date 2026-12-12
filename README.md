@@ -26,7 +26,8 @@
 
 ### Supported systems
 
-Tested on the Galaxy Tab S8 Ultra 5G. Switching back to One UI 8 works cleanly from both systems.
+Tested on the Galaxy Tab S8 Ultra 5G (both systems) and, by a user, on the base Galaxy Tab S8 5G
+(One UI 9.5). Switching back to One UI 8 works cleanly from both systems.
 
 #### ColorOS 17 for tablets (OnePlus Pad 4 build, setup `oxygen17pad-a16`)
 
@@ -52,6 +53,19 @@ Tested on the Galaxy Tab S8 Ultra 5G. Switching back to One UI 8 works cleanly f
 | Rotation, multitasking, pop-up windows | |
 | DeX on the tablet's own screen, wireless DeX | |
 | Play Store, downloads, Google sign-in | |
+
+**Base Tab S8 (SM-X706, One UI 9.5), from a user's report and logs (tab-s8.4).** It has an LCD and no camera
+cutout, unlike the Galaxy S26 Ultra this system was built for:
+
+| Reported | Status |
+|---|---|
+| Starts, side-key fingerprint, S Pen | Works |
+| Screen goes black at the lowest brightness | Changed after tab-s8.4, awaiting the tester: an LCD brightness floor |
+| Apps, keyboard and DeX taskbar leave room for a camera hole | Changed after tab-s8.4, awaiting the tester: no cutout when One UI 8 has none |
+| Always On Display missing or off centre | Changed after tab-s8.4, awaiting the tester: AOD follows what One UI 8 offers on this LCD |
+| Sound too loud, even at low volume | Changed after tab-s8.4, awaiting a test: One UI 8's own speaker tuning (all Tab S8 models) |
+| Wallpaper settings page | Open. The default live wallpaper's preview can't be decoded on this chip |
+| Small dock icons, higher battery use | Open |
 
 **Why the fingerprint doesn't work in One UI 9.5:** the Tab S8+ and Ultra have an optical in-display sensor.
 It needs the screen to light the spot under your finger at high brightness during each scan. On this
@@ -84,7 +98,7 @@ All Tab S8 models use the same chip (Snapdragon 8 Gen 1, SM8450) and get the sam
 | Galaxy Tab S8 Ultra (Wi-Fi) | SM-X900 | Enabled, not tested |
 | Galaxy Tab S8+ 5G | SM-X806 | Enabled, not tested |
 | Galaxy Tab S8+ (Wi-Fi) | SM-X800 | Enabled, not tested |
-| Galaxy Tab S8 5G | SM-X706 | Tested by a user (One UI 9.5 starts, side-key fingerprint works; camera fix in tab-s8.4) |
+| Galaxy Tab S8 5G | SM-X706 | **Tested** by a user (One UI 9.5; known issues above) |
 | Galaxy Tab S8 (Wi-Fi) | SM-X700 | Enabled, not tested |
 
 Requirements: One UI 8, an unlocked bootloader and KernelSU root. US carrier models with a locked
@@ -108,6 +122,8 @@ model that isn't listed yet, the cameras in One UI 9.5 likely won't work.
   framework), Screen resolution and Privacy display removed from Settings, the tablet's own hardware
   keys and fingerprint brightness tables, the in-display fingerprint sensor registered as optical, and
   the tablet's own Air command with its Bluetooth permissions (the S Pen connects).
+- **One UI 9.5 sound:** One UI 8's SoundBooster libraries are used, because the S26 Ultra's reject this
+  tablet's speaker tuning file, and OneOS no longer adds a second Dolby chain.
 - **Updates:** the app no longer installs upstream's updates (they would replace this fork and drop its
   tablet fixes). It checks this fork's releases instead and links to a newer one.
 - **ColorOS 17 Pad:** brightness bridge, adaptive refresh, app-feature import, tablet launcher layout,

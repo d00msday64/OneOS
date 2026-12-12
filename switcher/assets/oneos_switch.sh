@@ -554,6 +554,13 @@ echo "Host state recorded: $(wc -l < "$STAGE/host_state.before") entries"
 # subshell so the UI activator and setup-wizard checks inherit it too.
 HOST_TAB_S9_FE=0
 case "${ONEOS_PROFILE:-}:$(getprop ro.product.model)" in tab-s9-fe:*|tab-s9-fe-5g:*|*:SM-X51*) HOST_TAB_S9_FE=1 ;; esac
+# Unofficial (2026-12-12): every Galaxy Tab, for the panels without a cutout; and the tablets whose One UI guest runs
+# Dolby and SoundAlive itself, where OneOSSoundFx would put a second chain on top (the Tab S9 FE; the Tab S8 family,
+# logs 2efdba57 and 771b76af: DAX3_S and SoundBoosterPlus on the primary output beside the guest's own Dolby_FX).
+HOST_TAB=0
+case "${ONEOS_PROFILE:-}:$(getprop ro.product.model)" in tab-*:*|*:SM-X*) HOST_TAB=1 ;; esac
+HOST_TAB_OWN_FX=$HOST_TAB_S9_FE
+case "${ONEOS_PROFILE:-}:$(getprop ro.product.model)" in tab-s8:*|tab-s8-*:*|*:SM-X[789]0[06]*) HOST_TAB_OWN_FX=1 ;; esac
 (
 # cut_after <text> <marker> <end>: R = what follows the first <marker> in <text>, up to
 # the first <end>; nothing when the text has no such marker. (A bare ${text#*marker}
@@ -813,8 +820,12 @@ if [ "$(printf '%s\n' "$HLINE" | grep -c .)" = 1 ]; then
           [ -n "$HMP" ] && printf '%s\n' "$HMP" | awk -F'|' '{ split($1, f, " "); print "hole=" f[4]; print "rect_px=" $2; print "hole_px=" $3 }'
         } > "$STAGE/host_statusbar"
         echo "Host status bar: cutout '${HCS:-none}', height ${HSB:-not read} px, corner radius ${HRC:-not read} px on the $HPW px panel; $(grep -E '^(hole|rect_px|hole_px)=' "$STAGE/host_statusbar" | tr '\n' ' ')"
-    elif [ "$HOST_TAB_S9_FE" = 1 ] && [ -z "$HOLES" ] && [ -z "$HCS" ]; then
+    fi
+    # Every Galaxy Tab since 2026-12-12 (the base Tab S8 kept the S26 Ultra's punch hole), also when One UI gave a
+    # status bar height or corner radius above.
+    if [ "$HOST_TAB" = 1 ] && [ -z "$HOLES" ] && [ -z "$HCS" ]; then
         : > "$STAGE/host_no_cutout"
+        echo "Host cutout: none on this tablet"
     fi
 fi
 echo "preflight: display statusbar block done $(date +%T)"
@@ -4451,7 +4462,7 @@ while true; do
                 fi
                 WANT_SFX=0
                 WANT_SW=0
-                if [ \"${ONEOS_GUEST_DOLBY:-1}\" = 1 ] && { [ ${HOST_TAB_S9_FE:-0} = 0 ] || [ -n \"${ONEOS_GUEST_DOLBY:-}\" ] || [ $GUEST_ONEUI = 0 ]; }; then
+                if [ \"${ONEOS_GUEST_DOLBY:-1}\" = 1 ] && { [ ${HOST_TAB_OWN_FX:-0} = 0 ] || [ -n \"${ONEOS_GUEST_DOLBY:-}\" ] || [ $GUEST_ONEUI = 0 ]; }; then
                     MULTI_FLAGS=\"\$MULTI_FLAGS --soundfx\"
                     WANT_SFX=1
                 fi
@@ -4552,14 +4563,14 @@ while true; do
             # On by default since 0.4.65 (F8U InfinityX run: Dolby on the music
             # output, sound much better); ONEOS_GUEST_DOLBY=0: off. Phones
             # whose effect HAL has no Dolby: it gives up after a minute, logged.
-            # The Galaxy Tab S9 FE's One UI guests already run SoundAlive + Dolby_FX
+            # The Galaxy Tab S9 FE's and Tab S8 family's One UI guests (HOST_TAB_OWN_FX) already run SoundAlive + Dolby_FX
             # natively: no second output-mix effect there unless ONEOS_GUEST_DOLBY=1.
             # 0.5.57: one per guest system_server. A second activator run in the same session (A36 ColorOS 12-02: 12:07 and
             # 13:13, both for system_server 16836) started a second copy; the two kept re-creating the Dolby chain (~45
             # AudioEffect log lines a second, logd at 14% CPU). Exact argv match, never a pattern the activator itself holds.
             SFX_MULTI_RUNNING=\$(ps -A -o ARGS 2>/dev/null | awk -v p=\"\$PID\" '\$1 == \"app_process\" && \$3 == \"OneOSEdmStub\" && \$4 == \"--multi\" && \$5 == p && index(\$0, \"--soundfx\") > 0 { n++ } END { print n + 0 }')
             SFX_RUNNING=\$(ps -A -o ARGS 2>/dev/null | awk -v p=\"\$PID\" '\$1 == \"app_process\" && \$3 == \"OneOSSoundFx\" && \$4 == p { n++ } END { print n + 0 }')
-            if [ \"${ONEOS_GUEST_DOLBY:-1}\" = 1 ] && [ \"\$SFX_RUNNING\" = 0 ] && { [ \"\$MULTI_SFX\" = 1 ] || [ \"\${SFX_MULTI_RUNNING:-0}\" = 0 ]; } && { [ ${HOST_TAB_S9_FE:-0} = 0 ] || [ -n \"${ONEOS_GUEST_DOLBY:-}\" ] || [ $GUEST_ONEUI = 0 ]; } && [ -f $STAGE/OneOSEdmStub.dex ] && [ ! -L $STAGE/OneOSEdmStub.dex ]; then
+            if [ \"${ONEOS_GUEST_DOLBY:-1}\" = 1 ] && [ \"\$SFX_RUNNING\" = 0 ] && { [ \"\$MULTI_SFX\" = 1 ] || [ \"\${SFX_MULTI_RUNNING:-0}\" = 0 ]; } && { [ ${HOST_TAB_OWN_FX:-0} = 0 ] || [ -n \"${ONEOS_GUEST_DOLBY:-}\" ] || [ $GUEST_ONEUI = 0 ]; } && [ -f $STAGE/OneOSEdmStub.dex ] && [ ! -L $STAGE/OneOSEdmStub.dex ]; then
                 if [ \"\${MULTI_SFX:-0}\" != 1 ]; then
                     ($BB nohup $BB nsenter -t \$PID -m /system/bin/sh /data/oneos_genv.sh /system/bin/env CLASSPATH=/data/oneos_edm_stub.dex /system/bin/app_process /system/bin OneOSSoundFx \$PID > $STAGE/sound_fx.log 2>&1 </dev/null &)
                     sleep 3
@@ -5520,6 +5531,8 @@ while true; do
                     [ \"\$HNW\" = 1 ] && CUT=\$HRP && echo \"[UI Activator] cutout: a notch wider than tall, One UI's rect kept\"
                 fi
                 case \"\$CUT\$CUTR\" in *[!-0-9A-Za-z._,@\\ ]*) CUT='' CUTR='' ;; esac
+                # A tablet without a cutout whose One UI still gave a height or radius: the image's hole is cleared.
+                [ -f $STAGE/host_no_cutout ] && [ ! -L $STAGE/host_no_cutout ] && CUT=' ' CUTR=' '
                 HSB=\$(sed -n 's/^height=//p' $STAGE/host_statusbar | head -n 1)
                 HRC=\$(sed -n 's/^radius=//p' $STAGE/host_statusbar | head -n 1)
                 # HyperOS animates app launches as cards with the window corner radius; at this phone's own

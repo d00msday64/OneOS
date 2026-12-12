@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Unofficial (2026-12-12, base Tab S8, One UI 9.5): the lowest brightness of an LCD. The S26 Ultra's
+     minimum is 0.0, which writes 0 to panel0-backlight (0..256) and turns the backlight off. The Tab S9 FE's floor
+     (switcher/overlays/tab_s9_fe_brightness), without its panel's extended maximum. Bound into product/overlay on
+     SM-X700/X706 (guest_prepare.sh); scripts/build-tab-rro.sh builds switcher/assets/OneOSTabS8LcdBrightness.apk. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="oneos.overlay.tab.s8lcd.brightness">
+    <application android:hasCode="false"/>
+    <overlay android:targetPackage="android"
+        android:isStatic="true"
+        android:priority="104"/>
+</manifest>

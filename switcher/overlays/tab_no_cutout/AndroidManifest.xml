@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Unofficial (2026-12-12, base Tab S8, One UI 9.5): no display cutout. The S26 Ultra's punch hole
+     otherwise stays on a tablet that has none. Bound into product/overlay only when One UI itself reports no cutout
+     (guest_prepare.sh); scripts/build-tab-rro.sh builds switcher/assets/OneOSTabNoCutout.apk. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="oneos.overlay.tab.nocutout">
+    <application android:hasCode="false"/>
+    <overlay android:targetPackage="android"
+        android:isStatic="true"
+        android:priority="103"/>
+</manifest>

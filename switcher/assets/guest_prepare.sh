@@ -605,6 +605,11 @@ ONEUI95_TAB_S9_FE=0
 ONEUI95_TAB_S8U=0
 [ "$ONEUI95_IMAGE" = 1 ] && { case "${ONEOS_PROFILE:-}" in tab-s8|tab-s8-*) true ;; *) false ;; esac; } && { [ "$A17_ON_A16" != 1 ] || [ "$A16_CAMERA" = 1 ]; } &&
     ONEUI95_TAB_S8U=1
+# Unofficial (2026-12-12, base Tab S8): the only LCD of the family (SM-X700/X706; the S8+ and Ultra are OLED).
+TAB_S8_LCD=0
+case "${ONEOS_PROFILE:-}:$(getprop ro.product.model)" in
+    tab-s8:*|tab-s8-5g:*|*:SM-X70[06]*) TAB_S8_LCD=1 ;;
+esac
 TAB_HOST=0
 case "${ONEOS_PROFILE:-}:$(getprop ro.product.model)" in
     tab-*:*|*:SM-X*) TAB_HOST=1 ;;
@@ -1771,6 +1776,62 @@ if [ "$NEED_VK" = 1 ] || [ "$NEED_SB" = 1 ]; then
         fi
     fi
 fi
+# Unofficial (2026-12-12, Galaxy Tab S8 family, One UI 9.5; tester and owner: "already loud on low levels and gets too
+# loud in the end"): the same SoundBooster mismatch as the Tab S9 FE above (logs 2efdba57 and the Tab S8 Ultra's
+# 771b76af: engine v2090, "SoundBooster_v20 Param mismatch", then bypass: no speaker tuning, no limiter). This kernel
+# refuses overlayfs, so single files are bound instead: One UI 8's engine over the image's engine file, and One UI 8's
+# libsamsungSoundbooster_plus_legacy.so (and SoundBoosterEQ, if it has one) in copies whose NEEDED entry names the
+# image's engine file (same length, so the bytes are exchanged in place). Left alone when any other library of the image
+# uses the engine. ONEOS_ONEUI_HOST_SOUNDBOOSTER=0 keeps the image's.
+sb_rename() { # <source library> <copy> <old name> <new name, same length>
+    [ ${#3} = ${#4} ] && cp "$1" "$2" || return 1
+    for sb_off in $(strings -t d "$1" 2>/dev/null | awk -v n="$3" '$2 == n {print $1}'); do
+        printf '%s' "$4" | $BB dd of="$2" bs=1 seek="$sb_off" conv=notrunc 2>/dev/null || return 1
+    done
+    [ "$(wc -c < "$1")" = "$(wc -c < "$2")" ] && ! grep -qF "$3" "$2" && grep -qF "$4" "$2"
+}
+tab_s8_soundbooster() {
+    sb_h=/system/lib64 sb_g="$ROOTFS/system/lib64" sb_p=libsamsungSoundbooster_plus_legacy.so sb_e=libsoundboostereq_legacy.so
+    sb_hv='' sb_gv=''
+    for f in "$sb_h"/lib_SoundBooster_ver*.so; do [ -f "$f" ] && { sb_hv=${f##*/}; break; }; done
+    for f in "$sb_g"/lib_SoundBooster_ver*.so; do [ -f "$f" ] && { sb_gv=${f##*/}; break; }; done
+    [ -n "$sb_hv" ] && [ -n "$sb_gv" ] && [ -f "$sb_h/$sb_p" ] && [ -f "$sb_g/$sb_p" ] ||
+        { echo "SoundBooster (Tab S8): engine or effect library missing (One UI 8 '$sb_hv', image '$sb_gv'); the image's stay"; return 1; }
+    [ "$sb_hv" != "$sb_gv" ] || { echo "SoundBooster (Tab S8): same engine as One UI 8 ($sb_hv)"; return 1; }
+    sb_o=$(grep -lF "$sb_gv" "$sb_g"/*.so 2>/dev/null | sed 's|.*/||' | grep -vxF -e "$sb_gv" -e "$sb_p" -e "$sb_e" | tr '\n' ' ')
+    [ -z "$sb_o" ] || { echo "SoundBooster (Tab S8): $sb_gv is also used by $sb_o; the image's stay"; return 1; }
+    sb_w="$STAGE/data/oneos_sb"
+    [ ! -L "$sb_w" ] && rm -rf "$sb_w" && mkdir -p "$sb_w" && cp "$sb_h/$sb_hv" "$sb_w/$sb_gv" &&
+        sb_rename "$sb_h/$sb_p" "$sb_w/$sb_p" "$sb_hv" "$sb_gv" ||
+        { echo "!!! SoundBooster (Tab S8): copies not made; the image's stay"; return 1; }
+    sb_l="$sb_gv $sb_p"
+    if [ -f "$sb_g/$sb_e" ]; then
+        # The image's EQ needs the engine replaced here. Without one in One UI 8 an empty file: it does not load, as on
+        # the Tab S9 FE, where it is hidden.
+        if [ -f "$sb_h/$sb_e" ]; then sb_rename "$sb_h/$sb_e" "$sb_w/$sb_e" "$sb_hv" "$sb_gv" || : > "$sb_w/$sb_e"
+        else : > "$sb_w/$sb_e"; fi
+        sb_l="$sb_l $sb_e"
+    fi
+    chown -R 0:0 "$sb_w" && chmod 755 "$sb_w" && chmod 644 "$sb_w"/*.so && $BB chcon -R u:object_r:system_lib_file:s0 "$sb_w" || return 1
+    sb_done=''
+    for f in $sb_l; do
+        if $BB mount --bind "$sb_w/$f" "$sb_g/$f"; then
+            $BB mount -o remount,bind,ro "$sb_g/$f" 2>/dev/null || true
+            sb_done="$sb_done $f"
+        else
+            # All or nothing: the three belong together.
+            for f in $sb_done; do $BB umount -l "$sb_g/$f" 2>/dev/null; done
+            echo "!!! SoundBooster (Tab S8): could not bind One UI 8's libraries; the image's stay"; return 1
+        fi
+    done
+    echo "SoundBooster (Tab S8): One UI 8's $sb_hv bound as $sb_gv, with$sb_done"
+}
+case "${ONEOS_PROFILE:-}:$(getprop ro.product.model)" in
+    tab-s8:*|tab-s8-*:*|*:SM-X[789]0[06]*)
+        if [ "${ONEOS_ONEUI_HOST_SOUNDBOOSTER:-1}" = 1 ] && grep -q '^ro.build.version.oneui=' "$ROOTFS/system/build.prop" 2>/dev/null; then
+            tab_s8_soundbooster || true
+        fi ;;
+esac
 # One UI's product APEXes: host apexd reports Google's Play system module as
 # /product/apex/com.google.android.gmssystem.prodvic.apex, and the guest's package
 # manager parses that path (the APEX scan, as for system/apex and system_ext/apex
@@ -2032,6 +2093,8 @@ if { [ -d /system_ext/apex ] && [ -d "$GUEST_SYSTEM_EXT" ]; } || [ $INJ = 1 ] ||
                         '    <allowed-system-preload package="oneos.overlay.tab.desktop" />' \
                         '    <allowed-system-preload package="oneos.overlay.tab.settings" />' \
                         '    <allowed-system-preload package="oneos.overlay.tab.s8u.fingerprint" />' \
+                        '    <allowed-system-preload package="oneos.overlay.tab.nocutout" />' \
+                        '    <allowed-system-preload package="oneos.overlay.tab.s8lcd.brightness" />' \
                         '    <allowed-system-preload package="oneos.overlay.tabs9fe.brightness" />' \
                         '    <install-in-user-type package="com.fahadali.oneos.guest">' \
                         '        <install-in user-type="FULL" />' '        <install-in user-type="SYSTEM" />' \
@@ -2837,6 +2900,11 @@ fi
 # brightness/nits tables, which the optical sensor's light (SemDisplaySolutionManagerService.getAlphaMaskLevel)
 # needs; with the S26 Ultra's one-entry placeholder every enroll touch ended as "press a little longer".
 # ONEOS_GUEST_TAB_SETTINGS=0 / ONEOS_GUEST_TAB_FINGERPRINT=0 leave each out.
+# 2026-12-12 (base Tab S8 tester, log 2efdba57): OneOSTabNoCutout.apk (switcher/overlays/tab_no_cutout) on a tablet whose
+# One UI reports no cutout (host_no_cutout, oneos_switch.sh): the S26 Ultra's punch hole (777,0-823,79) kept apps, the
+# keyboard and DeX's taskbar off a strip of the screen. OneOSTabS8LcdBrightness.apk (switcher/overlays/tab_s8_lcd_brightness)
+# on the LCD model: the S26's lowest brightness is 0.0, which turns an LCD's backlight off.
+# ONEOS_GUEST_HOST_CUTOUT=0 / ONEOS_GUEST_TAB_LCD=0 leave each out.
 TAB_S8U_HOST=0
 case "${ONEOS_PROFILE:-}:$(getprop ro.product.model)" in
     tab-s8-ultra*:*|*:SM-X90[06]*) TAB_S8U_HOST=1 ;;
@@ -2847,6 +2915,8 @@ if [ "$ONEUI95_TAB" = 1 ]; then
     [ "${ONEOS_GUEST_TAB_DESKTOP:-1}" = 1 ] && tab_rros="$tab_rros OneOSTabDesktop.apk"
     [ "${ONEOS_GUEST_TAB_SETTINGS:-1}" = 1 ] && tab_rros="$tab_rros OneOSTabSettings.apk"
     [ "$TAB_S8U_HOST" = 1 ] && [ "${ONEOS_GUEST_TAB_FINGERPRINT:-1}" = 1 ] && tab_rros="$tab_rros OneOSTabS8uFingerprint.apk"
+    [ -f "$STAGE/host_no_cutout" ] && [ ! -L "$STAGE/host_no_cutout" ] && [ "${ONEOS_GUEST_HOST_CUTOUT:-1}" = 1 ] && tab_rros="$tab_rros OneOSTabNoCutout.apk"
+    [ "$TAB_S8_LCD" = 1 ] && [ "${ONEOS_GUEST_TAB_LCD:-1}" = 1 ] && tab_rros="$tab_rros OneOSTabS8LcdBrightness.apk"
     tab_names=""
     for n in $tab_rros; do
         [ -s "$STAGE/$n" ] && [ ! -L "$STAGE/$n" ] && [ ! -e "$product_overlay/$n" ] || continue
@@ -12137,7 +12207,7 @@ if [ "$ONEUI95_TAB" = 1 ]; then
     if [ "${ONEOS_ONEUI_FLOATING:-1}" = 1 ]; then
         oneui95_tab_features() {
             local input="$1" output="$2" own="$3"
-            awk -v own="$own" '
+            awk -v own="$own" -v lcd="$([ "$TAB_S8_LCD" = 1 ] && [ "${ONEOS_GUEST_TAB_LCD:-1}" = 1 ] && echo 1 || echo 0)" '
                 function set_feature(key, value) {
                     if (!(key in values)) order[++count] = key
                     values[key] = value
@@ -12156,10 +12226,12 @@ if [ "$ONEUI95_TAB" = 1 ]; then
                 # S26 Ultra hardware entries in the image list. The tablet value wins, and an entry the tablet
                 # does not have goes: Screen resolution (DYN_RESOLUTION_CONTROL WQHD,FHD,HD), the S Pen garage and
                 # version, wireless charging and PowerShare, the punch hole, the FCC id and rating, eSIM slot switch,
-                # the SIOP thermal policy and the panel (LCD_) entries. No apostrophes here: this is inside sh quotes.
+                # the SIOP thermal policy and the panel (LCD_) entries. 2026-12-12, base Tab S8 (LCD) only: Always On
+                # Display too (the S26 one came up off centre or not at all). No apostrophes here: this is inside sh quotes.
                 function hw(k) {
                     return k ~ /^SEC_FLOATING_FEATURE_(LCD_|BATTERY_SUPPORT_WIRELESS|COMMON_CONFIG_DYN_RESOLUTION_CONTROL$|COMMON_CONFIG_EMBEDDED_SIM|LOCKSCREEN_CONFIG_PUNCHHOLE|SETTINGS_CONFIG_(FCC_ID|SPEN_FCC_ID|ELECTRIC_RATED_VALUE)$|SYSTEM_CONFIG_SIOP_POLICY_FILENAME$)/ ||
-                           k ~ /_(BLE_)?SPEN(_|$)/
+                           k ~ /_(BLE_)?SPEN(_|$)/ ||
+                           (lcd + 0 && k ~ /_AOD(_|$)/)
                 }
                 BEGIN {
                     taskbar = "SEC_FLOATING_FEATURE_LAUNCHER_SUPPORT_TASKBAR"
