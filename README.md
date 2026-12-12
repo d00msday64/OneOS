@@ -62,9 +62,9 @@ cutout, unlike the Galaxy S26 Ultra this system was built for:
 | Starts, side-key fingerprint, S Pen | Works |
 | Screen goes black at the lowest brightness | Changed after tab-s8.4, awaiting the tester: an LCD brightness floor |
 | Apps, keyboard and DeX taskbar leave room for a camera hole | Changed after tab-s8.4, awaiting the tester: no cutout when One UI 8 has none |
-| Always On Display missing or off centre | Changed after tab-s8.4, awaiting the tester: AOD follows what One UI 8 offers on this LCD |
-| Sound too loud, even at low volume | Changed after tab-s8.4, awaiting a test: One UI 8's own speaker tuning (all Tab S8 models) |
-| Wallpaper settings page | Open. The default live wallpaper's preview can't be decoded on this chip |
+| Always On Display missing or off centre | Changed after tab-s8.4, awaiting the tester: AOD is off, it is for OLED tablets only (Tab S8+ and Ultra) |
+| Speaker tuning of the S26 Ultra rejected by the tablet | Changed after tab-s8.4: One UI 8's own speaker tuning (all Tab S8 models); sounds normal on the Tab S8 Ultra |
+| Wallpaper settings page closes itself | Changed after tab-s8.4, works on the Tab S8 Ultra (all Tab S8 models): the subject cut-out crashed without a model only the S26 Ultra has, and is skipped |
 | Small dock icons, higher battery use | Open |
 
 **Why the fingerprint doesn't work in One UI 9.5:** the Tab S8+ and Ultra have an optical in-display sensor.

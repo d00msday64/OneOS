@@ -238,6 +238,7 @@ val sessionScripts: Map<String, File> = linkedMapOf(
     // and the Tab S8 Ultra's fingerprint light tables (switcher/overlays/tab_s8u_fingerprint); scripts/build-tab-rro.sh.
     "OneOSTabSettings.apk" to File(repoRoot, "switcher/assets/OneOSTabSettings.apk"),
     "OneOSTabNoCutout.apk" to File(repoRoot, "switcher/assets/OneOSTabNoCutout.apk"),
+    "OneOSTabNoAod.apk" to File(repoRoot, "switcher/assets/OneOSTabNoAod.apk"),
     "OneOSTabS8LcdBrightness.apk" to File(repoRoot, "switcher/assets/OneOSTabS8LcdBrightness.apk"),
     "OneOSTabS8uFingerprint.apk" to File(repoRoot, "switcher/assets/OneOSTabS8uFingerprint.apk"),
     // Unofficial (2026-12-09): One UI 9.5's Settings without Screen resolution on a Galaxy Tab, a byte patch of its

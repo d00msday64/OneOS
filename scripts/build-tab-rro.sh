@@ -5,6 +5,7 @@
 #   scripts/build-tab-rro.sh tab_desktop OneOSTabDesktop
 #   scripts/build-tab-rro.sh tab_settings OneOSTabSettings
 #   scripts/build-tab-rro.sh tab_no_cutout OneOSTabNoCutout
+#   scripts/build-tab-rro.sh tab_no_aod OneOSTabNoAod
 #   scripts/build-tab-rro.sh tab_s8_lcd_brightness OneOSTabS8LcdBrightness
 #   scripts/build-tab-rro.sh tab_s8u_fingerprint OneOSTabS8uFingerprint
 set -e

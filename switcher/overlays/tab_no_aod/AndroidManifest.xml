@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Unofficial (2026-12-12, One UI 9.5): no Always On Display on a Galaxy Tab with an LCD. The S26 Ultra's image
+     has it on; an LCD lights its whole backlight for it, and on the base Tab S8 it came up off centre or not at all.
+     Static product RRO, bound only on LCD tablets (guest_prepare.sh, TAB_LCD);
+     scripts/build-tab-rro.sh builds switcher/assets/OneOSTabNoAod.apk. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="oneos.overlay.tab.noaod">
+    <application android:hasCode="false"/>
+    <overlay android:targetPackage="android"
+        android:isStatic="true"
+        android:priority="105"/>
+</manifest>

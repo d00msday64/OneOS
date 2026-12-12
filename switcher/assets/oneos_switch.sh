@@ -561,6 +561,10 @@ HOST_TAB=0
 case "${ONEOS_PROFILE:-}:$(getprop ro.product.model)" in tab-*:*|*:SM-X*) HOST_TAB=1 ;; esac
 HOST_TAB_OWN_FX=$HOST_TAB_S9_FE
 case "${ONEOS_PROFILE:-}:$(getprop ro.product.model)" in tab-s8:*|tab-s8-*:*|*:SM-X[789]0[06]*) HOST_TAB_OWN_FX=1 ;; esac
+# Tablets with an LCD: no Always On Display in a One UI guest (same list as TAB_LCD in guest_prepare.sh).
+HOST_TAB_LCD=0
+[ "${ONEOS_GUEST_TAB_LCD_AOD:-0}" = 1 ] ||
+    case "$(getprop ro.product.model)" in SM-X70[06]*|SM-X51*|SM-X61*|SM-X52*|SM-X62*|SM-X40*|SM-X11*|SM-X21*) HOST_TAB_LCD=1 ;; esac
 (
 # cut_after <text> <marker> <end>: R = what follows the first <marker> in <text>, up to
 # the first <end>; nothing when the text has no such marker. (A bare ${text#*marker}
@@ -3818,6 +3822,13 @@ while true; do
                     $BB nsenter -t \$PID -m /system/bin/sh /data/oneos_genv.sh /system/bin/settings put system quick_panel_button 1 >/dev/null 2>&1 &&
                         echo '[UI Activator] One UI: DeX tile set to DeX on the built-in screen (quick_panel_button 1)'
                 fi
+            fi
+            # Unofficial (2026-12-12, owner: AOD only on OLED): on a tablet with an LCD an Always On Display switched on in
+            # an earlier session goes off too; its page and its floating features are gone (guest_prepare.sh, TAB_LCD).
+            if [ $GUEST_ONEUI = 1 ] && [ $HOST_TAB_LCD = 1 ] &&
+               [ \"\$($BB nsenter -t \$PID -m /system/bin/sh /data/oneos_genv.sh /system/bin/settings get system aod_mode 2>/dev/null)\" = 1 ]; then
+                $BB nsenter -t \$PID -m /system/bin/sh /data/oneos_genv.sh /system/bin/settings put system aod_mode 0 >/dev/null 2>&1 &&
+                    echo '[UI Activator] One UI: Always On Display off (this tablet has an LCD)'
             fi
             # The camera hole for the size the guest runs the panel at
             # (guest_panel_fit.sh, see where the switch writes it): the switch

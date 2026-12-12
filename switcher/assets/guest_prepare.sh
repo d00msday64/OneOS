@@ -610,6 +610,13 @@ TAB_S8_LCD=0
 case "${ONEOS_PROFILE:-}:$(getprop ro.product.model)" in
     tab-s8:*|tab-s8-5g:*|*:SM-X70[06]*) TAB_S8_LCD=1 ;;
 esac
+# Every Galaxy Tab with an LCD, for Always On Display (owner, 2026-12-12: only on OLED): Tab S8, the S9 FE and S10 FE
+# lines, S10 Lite, A9 and A9+. Same list as HOST_TAB_LCD in oneos_switch.sh. ONEOS_GUEST_TAB_LCD_AOD=1 keeps AOD.
+TAB_LCD=0
+[ "${ONEOS_GUEST_TAB_LCD_AOD:-0}" = 1 ] ||
+    case "$(getprop ro.product.model)" in
+        SM-X70[06]*|SM-X51*|SM-X61*|SM-X52*|SM-X62*|SM-X40*|SM-X11*|SM-X21*) TAB_LCD=1 ;;
+    esac
 TAB_HOST=0
 case "${ONEOS_PROFILE:-}:$(getprop ro.product.model)" in
     tab-*:*|*:SM-X*) TAB_HOST=1 ;;
@@ -2094,6 +2101,7 @@ if { [ -d /system_ext/apex ] && [ -d "$GUEST_SYSTEM_EXT" ]; } || [ $INJ = 1 ] ||
                         '    <allowed-system-preload package="oneos.overlay.tab.settings" />' \
                         '    <allowed-system-preload package="oneos.overlay.tab.s8u.fingerprint" />' \
                         '    <allowed-system-preload package="oneos.overlay.tab.nocutout" />' \
+                        '    <allowed-system-preload package="oneos.overlay.tab.noaod" />' \
                         '    <allowed-system-preload package="oneos.overlay.tab.s8lcd.brightness" />' \
                         '    <allowed-system-preload package="oneos.overlay.tabs9fe.brightness" />' \
                         '    <install-in-user-type package="com.fahadali.oneos.guest">' \
@@ -2904,6 +2912,8 @@ fi
 # One UI reports no cutout (host_no_cutout, oneos_switch.sh): the S26 Ultra's punch hole (777,0-823,79) kept apps, the
 # keyboard and DeX's taskbar off a strip of the screen. OneOSTabS8LcdBrightness.apk (switcher/overlays/tab_s8_lcd_brightness)
 # on the LCD model: the S26's lowest brightness is 0.0, which turns an LCD's backlight off.
+# OneOSTabNoAod.apk (switcher/overlays/tab_no_aod; owner: "aod only works on devices with an oled screen"): no Always On
+# Display on a tablet with an LCD (TAB_LCD above). ONEOS_GUEST_TAB_LCD_AOD=1 keeps it.
 # ONEOS_GUEST_HOST_CUTOUT=0 / ONEOS_GUEST_TAB_LCD=0 leave each out.
 TAB_S8U_HOST=0
 case "${ONEOS_PROFILE:-}:$(getprop ro.product.model)" in
@@ -2914,6 +2924,7 @@ if [ "$ONEUI95_TAB" = 1 ]; then
     tab_rros=""
     [ "${ONEOS_GUEST_TAB_DESKTOP:-1}" = 1 ] && tab_rros="$tab_rros OneOSTabDesktop.apk"
     [ "${ONEOS_GUEST_TAB_SETTINGS:-1}" = 1 ] && tab_rros="$tab_rros OneOSTabSettings.apk"
+    [ "$TAB_LCD" = 1 ] && tab_rros="$tab_rros OneOSTabNoAod.apk"
     [ "$TAB_S8U_HOST" = 1 ] && [ "${ONEOS_GUEST_TAB_FINGERPRINT:-1}" = 1 ] && tab_rros="$tab_rros OneOSTabS8uFingerprint.apk"
     [ -f "$STAGE/host_no_cutout" ] && [ ! -L "$STAGE/host_no_cutout" ] && [ "${ONEOS_GUEST_HOST_CUTOUT:-1}" = 1 ] && tab_rros="$tab_rros OneOSTabNoCutout.apk"
     [ "$TAB_S8_LCD" = 1 ] && [ "${ONEOS_GUEST_TAB_LCD:-1}" = 1 ] && tab_rros="$tab_rros OneOSTabS8LcdBrightness.apk"
@@ -6284,12 +6295,13 @@ fi
 # bound in that jar's place, only when both are the exact builds (hashes below). ONEOS_GUEST_TAB_MULTI_SPLIT=0 keeps
 # framework_patched_oneui8.jar. pad8test22: the same jar also registers the in-display fingerprint sensor as optical
 # (TabOpticalFp; the S26's framework said ultrasonic, so the sensor spot never lit up and enrollment failed).
+# 2026-12-12: and CoreRune.FW_ALLOW_ALL_ROTATION, so auto-rotate reaches portrait with the USB port up.
 if [ "$ONEUI95_TAB" = 1 ] && [ "$CAM_FW" = framework_patched_oneui8.jar ] && [ "${ONEOS_GUEST_TAB_MULTI_SPLIT:-1}" = 1 ] &&
    [ -f "$STAGE/framework_patched_oneui8_tab.jar" ]; then
     if [ "$($BB sha256sum "$STAGE/framework_patched_oneui8.jar" | cut -d' ' -f1)" = 2c0255146b3e2b0268977050674dcf6d0971338e2dd1af247d8048d7297e97cc ] &&
-       [ "$($BB sha256sum "$STAGE/framework_patched_oneui8_tab.jar" | cut -d' ' -f1)" = d29aeeda1a8d5ab0d9e5d80e7656d6313cfd3cac070130a81a9e14f9f64f006d ]; then
+       [ "$($BB sha256sum "$STAGE/framework_patched_oneui8_tab.jar" | cut -d' ' -f1)" = ee4444010750122068dae38c5561dd692c66fd764638cd0514be3ee07528076a ]; then
         CAM_FW=framework_patched_oneui8_tab.jar
-        echo "One UI 9.5 on a Galaxy Tab: framework with the tablet multi-split flags and an optical fingerprint sensor (framework_patched_oneui8_tab.jar)"
+        echo "One UI 9.5 on a Galaxy Tab: framework with the tablet multi-split and all-rotation flags and an optical fingerprint sensor (framework_patched_oneui8_tab.jar)"
     else
         echo "!!! One UI 9.5 on a Galaxy Tab: framework_patched_oneui8_tab.jar or its base is not the expected build; two-app split screen"
     fi
@@ -7426,6 +7438,59 @@ if [ "${ONEOS_GUEST_AIDL_VOL_CURVE_PATCH:-1}" = 1 ] && [ -f "$AHL" ] && [ ! -L "
             $BB chcon u:object_r:system_lib_file:s0 "$AHC" 2>/dev/null || true
             $BB mount --bind "$AHC" "$AHL" && echo "Bound libaudiohal_aidl_volcurve.so -> $AHL (ColorOS 17 AIDL A2DP/USB_HEADSET volume curves)"
         fi
+    fi
+fi
+# Unofficial (2026-12-12, Tab S8 Ultra, One UI 9.5; owner: "wallpaper still kicks me out"): the wallpaper picker cuts
+# the subject out of every preview with libdvs.camera.samsung.so (UnifiedClipperEngine_v2.0.8). That needs a third
+# model, dis_refiner_cnn.dlc, in /vendor; One UI 8's vendor has only dvs_od_cnn and dvs_segmenter_cnn. The library
+# logs "Failed to open SNAP Session [REFINER]" and goes on, and DVS::refine_mask then reads the refiner's empty output
+# (SIGSEGV, fault addr 0x8, three times in four tries). One instruction in get_segmentation_mask_unified: its call of
+# refine_mask (0x27648) becomes a branch to its own "quality score too low" exit (0x27a68), so the caller gets "no
+# subject". Only without the model, and only for this exact file. ONEOS_GUEST_DVS_REFINER_PATCH=0 leaves it alone.
+DVS_OLD=2a2833b616eabb0188a07087bab82bb77c5f3697c4974eec42d6622c3f7d13fe
+DVS_NEW=c2266cfc9975f06456fc441eb28e75f81ec6065c367454dfe5a2d40db27833c5
+DVS="$ROOTFS/system/lib64/libdvs.camera.samsung.so" DVS_P="$STAGE/libdvs_norefiner.so"
+if [ "${ONEOS_GUEST_DVS_REFINER_PATCH:-1}" = 1 ] && [ -f "$DVS" ] && [ ! -L "$DVS" ] &&
+   [ ! -e /vendor/etc/saiv/image_understanding/db/dvs/dis_refiner_cnn.dlc ] &&
+   [ "$(sha256sum "$DVS" 2>/dev/null | cut -c1-64)" = "$DVS_OLD" ]; then
+    rm -f "$DVS_P"
+    if cp "$DVS" "$DVS_P" && printf '\010\001\000\024' | $BB dd of="$DVS_P" bs=1 seek=144968 count=4 conv=notrunc 2>/dev/null &&
+       [ "$(sha256sum "$DVS_P" 2>/dev/null | cut -c1-64)" = "$DVS_NEW" ] && chown 0:0 "$DVS_P" && chmod 644 "$DVS_P" &&
+       $BB chcon u:object_r:system_lib_file:s0 "$DVS_P" && $BB mount --bind "$DVS_P" "$DVS"; then
+        $BB mount -o remount,bind,ro "$DVS" 2>/dev/null || true
+        echo "Subject cut-out: libdvs without its refiner step bound (no dis_refiner_cnn.dlc in One UI 8's vendor)"
+    else
+        echo "!!! Subject cut-out: libdvs patch not applied; the wallpaper picker may close itself"
+    fi
+fi
+# Unofficial (2026-12-12, Tab S8 Ultra, One UI 9.5; owner: "in aod ... the clock moves to the left where the lockscreen
+# widgets are and stays underneath it"): the Always On Display centres the clock, then moves it at random against
+# burn-in. In landscape the app's range is -828 to +180 px (AODService_v80, LandAll), room a phone has and a tablet
+# gives to the widget column on the left. Both landscape directions now use one range, +320 to +500 px: right of the
+# centre, still moving. Same length; the dex and zip checksums follow, and the app's own odex no longer matches, so ART
+# compiles it again. Only for this exact file, on tablets that keep AOD. ONEOS_GUEST_TAB_AOD_CLOCK=0 leaves it alone.
+AODA_OLD=56ba643364806a60dd5ebfa668bb9b944d49b342136f94515fb7acf5f8630917
+AODA_NEW=e2bfb6e18c2e5ed47fd7b5546ffed6ff0aee1642aa97730323e6546005dd7ef0
+AODA="$ROOTFS/system/priv-app/AODService_v80/AODService_v80.apk" AODA_P="$STAGE/AODService_v80_tabclock.apk"
+if [ "$ONEUI95_TAB" = 1 ] && [ "$TAB_LCD" != 1 ] && [ "${ONEOS_GUEST_TAB_AOD_CLOCK:-1}" = 1 ] && [ -f "$AODA" ] && [ ! -L "$AODA" ] &&
+   [ "$(sha256sum "$AODA" 2>/dev/null | cut -c1-64)" = "$AODA_OLD" ]; then
+    aoda_put() { $BB dd of="$AODA_P" bs=1 seek="$1" conv=notrunc 2>/dev/null; }
+    if [ -L "$AODA_P" ] || [ "$(sha256sum "$AODA_P" 2>/dev/null | cut -c1-64)" != "$AODA_NEW" ]; then
+        rm -f "$AODA_P"
+        cp "$AODA" "$AODA_P" &&
+            printf '\263\324\125\022' | aoda_put 18604 &&
+            printf '\261\160\110\102\247\235\147\373\032\172\147\110\157\103\223\275\377\263\124\165\275\316\142\052' | aoda_put 18648 &&
+            printf '\051\000' | aoda_put 4188554 &&
+            printf '\100\001\023\003\364\001' | aoda_put 4188580 &&
+            printf '\263\324\125\022' | aoda_put 46989493
+    fi
+    if [ "$(sha256sum "$AODA_P" 2>/dev/null | cut -c1-64)" = "$AODA_NEW" ] && chown 0:0 "$AODA_P" && chmod 644 "$AODA_P" &&
+       touch -r "$AODA" "$AODA_P" && $BB chcon u:object_r:system_file:s0 "$AODA_P" && $BB mount --bind "$AODA_P" "$AODA"; then
+        $BB mount -o remount,bind,ro "$AODA" 2>/dev/null || true
+        echo "Always On Display: landscape clock kept right of the widgets (AODService_v80 range +320..+500)"
+    else
+        rm -f "$AODA_P"
+        echo "!!! Always On Display: clock range patch not applied; the clock may cover the widgets in landscape"
     fi
 fi
 # libcomposer_ext_patched.so (vivo OriginOS, MediaTek): its ComposerExt client
@@ -12207,7 +12272,7 @@ if [ "$ONEUI95_TAB" = 1 ]; then
     if [ "${ONEOS_ONEUI_FLOATING:-1}" = 1 ]; then
         oneui95_tab_features() {
             local input="$1" output="$2" own="$3"
-            awk -v own="$own" -v lcd="$([ "$TAB_S8_LCD" = 1 ] && [ "${ONEOS_GUEST_TAB_LCD:-1}" = 1 ] && echo 1 || echo 0)" '
+            awk -v own="$own" -v lcd="$TAB_LCD" '
                 function set_feature(key, value) {
                     if (!(key in values)) order[++count] = key
                     values[key] = value
@@ -12226,8 +12291,8 @@ if [ "$ONEUI95_TAB" = 1 ]; then
                 # S26 Ultra hardware entries in the image list. The tablet value wins, and an entry the tablet
                 # does not have goes: Screen resolution (DYN_RESOLUTION_CONTROL WQHD,FHD,HD), the S Pen garage and
                 # version, wireless charging and PowerShare, the punch hole, the FCC id and rating, eSIM slot switch,
-                # the SIOP thermal policy and the panel (LCD_) entries. 2026-12-12, base Tab S8 (LCD) only: Always On
-                # Display too (the S26 one came up off centre or not at all). No apostrophes here: this is inside sh quotes.
+                # the SIOP thermal policy and the panel (LCD_) entries. 2026-12-12, tablets with an LCD: every
+                # Always On Display entry goes, whatever the tablet lists (AOD is for OLED only). No apostrophes here: this is inside sh quotes.
                 function hw(k) {
                     return k ~ /^SEC_FLOATING_FEATURE_(LCD_|BATTERY_SUPPORT_WIRELESS|COMMON_CONFIG_DYN_RESOLUTION_CONTROL$|COMMON_CONFIG_EMBEDDED_SIM|LOCKSCREEN_CONFIG_PUNCHHOLE|SETTINGS_CONFIG_(FCC_ID|SPEN_FCC_ID|ELECTRIC_RATED_VALUE)$|SYSTEM_CONFIG_SIOP_POLICY_FILENAME$)/ ||
                            k ~ /_(BLE_)?SPEN(_|$)/ ||
@@ -12243,6 +12308,7 @@ if [ "$ONEUI95_TAB" = 1 ]; then
                 FILENAME != ARGV[3] {
                     key = read_feature($0)
                     if (key == "") next
+                    if (lcd + 0 && key ~ /_AOD(_|$)/) next
                     if (key == taskbar && content == "TRUE")
                         set_feature(key, content)
                     else if (key == brand && content ~ /^Galaxy Tab/)

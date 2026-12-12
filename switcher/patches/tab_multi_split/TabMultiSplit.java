@@ -50,6 +50,9 @@ public class TabMultiSplit {
         // with MW_DND_MULTI_SPLIT_DROP_TARGET.
         "MW_MULTI_SPLIT_STASH", "MW_PARALLEL_MULTI_SPLIT_STASH", "MW_NATURAL_SWITCHING_MULTI_SPLIT",
         "MW_NATURAL_SWITCHING_FLEXIBLE_MULTI_SPLIT", "MW_DND_MULTI_SPLIT_DROP_TARGET",
+        // 2026-12-12 (Tab S8 Ultra owner: no portrait with the USB port up): One UI's DisplayRotation reads this flag
+        // in place of config_allowAllRotations (an RRO with that config set changed nothing, pad8test29).
+        "FW_ALLOW_ALL_ROTATION",
     };
     // "= !z63": false on a tablet.
     static final String[] OFF = { "MW_SPLIT_TRANSPARENT_NAVIGATION_BAR" };
