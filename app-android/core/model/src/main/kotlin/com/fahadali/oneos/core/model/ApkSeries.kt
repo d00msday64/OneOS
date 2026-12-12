@@ -53,6 +53,8 @@ enum class ApkSeries(val id: String, val label: String, val profileIds: List<Str
             Profiles.ID_S_8750_JP,
             // 0.4.95: the Galaxy M35 5G (One UI 9) and the Galaxy A15 5G with MediaTek (One UI 8.5).
             Profiles.ID_M35, Profiles.ID_M36, Profiles.ID_A15_5G,
+            // 0.5.62: the Galaxy A37 5G (One UI 9, the A55's Exynos 1480).
+            Profiles.ID_A37,
             // 0.5.42: the Galaxy S22+ with Snapdragon (One UI 8).
             Profiles.ID_S_PLUS_8450,
             // 0.5.57: the au S22 (SCG13), the docomo S22 (SC-51C) and S22 Ultra (SC-52C).
@@ -60,6 +62,8 @@ enum class ApkSeries(val id: String, val label: String, val profileIds: List<Str
             // 0.5.41: the Galaxy Tabs (OxygenOS 17 for tablets, testing).
             Profiles.ID_TAB_S9, Profiles.ID_GTA9, Profiles.ID_GTA9_WIFI, Profiles.ID_TAB_S10_FE, Profiles.ID_TAB_S10_FE_WIFI, Profiles.ID_TAB_S10_FE_PLUS_WIFI, Profiles.ID_TAB_S12_ULTRA, Profiles.ID_TAB_S9_FE_PLUS, Profiles.ID_TAB_S9_FE, Profiles.ID_TAB_S9_FE_5G, Profiles.ID_TAB_S9_ULTRA, Profiles.ID_TAB_S11, Profiles.ID_TAB_S11_ULTRA, Profiles.ID_TAB_S11_ULTRA_5G,
             Profiles.ID_TAB_S8_ULTRA_5G, Profiles.ID_TAB_S8_ULTRA, Profiles.ID_TAB_S8_PLUS, Profiles.ID_TAB_S8_PLUS_5G, Profiles.ID_TAB_S8, Profiles.ID_TAB_S8_5G,
+            // 0.5.70: the Galaxy Tab S10 Lite and Lite 5G (Exynos 1380).
+            Profiles.ID_TAB_S10_LITE, Profiles.ID_TAB_S10_LITE_5G,
         ),
     ),
     ;

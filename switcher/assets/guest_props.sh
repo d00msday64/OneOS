@@ -1961,6 +1961,19 @@ ro.miui.backdrop_sampling_enabled=true"
             echo "guest_props: OPPO fingerprint: no in-display sensor known (features '${fpf}', position '${UPOS}', dpi '${UDPI}')"
         fi
     fi
+    # 0.5.70: an in-display sensor that is not ultrasonic, on a panel without local HBM (Galaxy A34, S23 FE): no spot
+    # lights the finger, so the screen must (as One UI does on these). OneOSSehTouch reads persist.oneos.fp_bright;
+    # 12-04's default (none, right for panels with local HBM) left every capture in the dark (A34 ColorOS 47ff7743:
+    # all enrolment captures INSUFFICIENT). Set here so sets built before the helper's own fix (855ee27e) get it too.
+    # ONEOS_GUEST_FP_BRIGHT=0 leaves it.
+    FB_F=$(sed -n 's/.*<SEC_FLOATING_FEATURE_BIOAUTH_CONFIG_FINGERPRINT_FEATURES>\([^<]*\)<.*/\1/p' /system/etc/floating_feature.xml 2>/dev/null | head -n 1)
+    drop_new persist.oneos.fp_bright
+    if [ "${ONEOS_GUEST_FP_BRIGHT:-1}" = 1 ] && [ -n "$(head -n 1 /sys/class/fingerprint/fingerprint/position 2>/dev/null)" ] &&
+       case "$FB_F" in *ultrasonic*|*side*) false ;; *) true ;; esac &&
+       ! grep -q '<SEC_FLOATING_FEATURE_LCD_CONFIG_LOCAL_HBM>1</SEC_FLOATING_FEATURE_LCD_CONFIG_LOCAL_HBM>' /system/etc/floating_feature.xml 2>/dev/null; then
+        echo "persist.oneos.fp_bright=1" >> "$NEW"
+        echo "guest_props: persist.oneos.fp_bright=1 (in-display sensor without local HBM: full brightness while the finger is down)"
+    fi
     # Infinity-X's keyguard fingerprint ring (SystemUI_glyph.apk, OneOSGlyphView from vdcoolok's pull request #152;
     # owner 11-28: his fix for Infinity-X): its place as ten-thousandths of the panel's width and height, from this
     # phone's own sensor position (sysfs: bottom margin, x offset, area height in mm, as guest_prepare.sh's
@@ -2353,6 +2366,9 @@ ro.miui.backdrop_sampling_enabled=true"
     # Phones with a 120 Hz mode only (60/90 Hz panels skipped).
     # 0.5.62 (owner, A36 ColorOS): Qualcomm phones too; the 0.5.37 QTI skip kept the A36 on its 60 Hz-sized
     # 13.7/10.5 ms durations and OPPO's per-frame display trace.
+    # ColorOS only: tried on every guest (b8d90ff8), Pixel 18 on the A36 then missed 11,296 frames in 45 min (HWC
+    # 11,292, GPU 8,798), its blurred shade not composed within the 6 ms SF duration: quick settings at a 34 ms
+    # median (owner 12-10: "unsmooth swiping qs tiles"). The image's own durations for the others.
     if [ "${ONEOS_GUEST_SF_LOW_LATENCY:-1}" = 1 ] &&
        grep -qE 'fps=1(19|20)\.' "$STAGE/display_host.txt" 2>/dev/null &&
        { [ -e "$ROOTFS/system/framework/oplus-services.jar" ] || [ -L "$ROOTFS/system/framework/oplus-services.jar" ]; }; then
@@ -2421,8 +2437,10 @@ ro.miui.backdrop_sampling_enabled=true"
     # 31 MB vdex, services.jar 3.7 MB, ColorOS's whole system_server half interpreted or JIT. With speed:
     # 66 MB and 85 MB (A36 12-07, odrefresh --compile at the next start, once per framework).
     # ONEOS_GUEST_SYSTEMSERVER_SPEED=0 keeps the image's filter.
-    if [ "${ONEOS_GUEST_SYSTEMSERVER_SPEED:-1}" = 1 ] &&
-       { [ -e "$ROOTFS/system/framework/oplus-services.jar" ] || [ -L "$ROOTFS/system/framework/oplus-services.jar" ]; }; then
+    # 0.5.66 (owner: ColorOS's smoothness for Pixel 18 and the other AOSP systems): every guest. OneOS patches
+    # services.jar in the others too, and PixelOS 17 on the A36 ran the image's filter (shade and quick settings at
+    # a 14-15 ms median frame with blur, 12-10).
+    if [ "${ONEOS_GUEST_SYSTEMSERVER_SPEED:-1}" = 1 ]; then
         key=dalvik.vm.systemservercompilerfilter
         h=$(getprop "$key")
         if [ "$h" != speed ]; then
@@ -2714,6 +2732,28 @@ ro.miui.backdrop_sampling_enabled=true"
     if [ "$h" = true ]; then
         echo "$key=$h" >> "$OVR" && "$RP" -n "$key" false 2>/dev/null &&
             echo "guest_props: $key=false for the session (the guest never drives One UI's composd)"
+    fi
+    # 0.5.70 (E55 Pixel 18 R2823, One UI 8): Pixel 18's SystemServer.run sets this ro prop when it reads empty,
+    # and One UI 8's init refused it (PROP_ERROR_PERMISSION_DENIED): system_server died at every start. One UI 8
+    # never sets it itself (One UI 9's system_server does, so the A36 has it), and remove blanks what a guest added,
+    # so after a session in the same boot it stays empty and set. The guest's value set here; SystemServer skips its set.
+    key=ro.sys.pi_creator_bal_delegation_key
+    h=$(getprop "$key")
+    if [ -z "$h" ]; then
+        echo "$key=" >> "$OVR" && "$RP" -n "$key" android.activity.pendingIntentCreatorAllowBalIfSenderCanStart 2>/dev/null &&
+            echo "guest_props: $key set for the session (empty in One UI; Pixel 18's system_server could not set it)"
+    fi
+    # 0.5.70 (A34 ColorOS 47ff7743, 17861 crashes on 12-09 alone; A16 4G heat): on a MediaTek Galaxy the vendor's
+    # ro.vendor.mtk_geofence_support=1 makes ColorOS's OplusLocationService add MediaTek's AOL geofence (service mask 27
+    # instead of 11), whose AolExtraJni loads libaol_jni.oplus.so: an OPPO MediaTek library no Snapdragon ColorOS image
+    # ships. com.oplus.location died at once and was restarted every ~0.2 s all session (CPU, heat, battery). 0 for the
+    # session when the image has no such library: MediaTek geofencing without AOL. ONEOS_GUEST_MTK_AOL=1 leaves it.
+    key=ro.vendor.mtk_geofence_support
+    if [ "$GUEST_OPLUS" = 1 ] && [ "${ONEOS_GUEST_MTK_AOL:-0}" != 1 ] && [ "$(getprop "$key")" = 1 ] &&
+       ! ls "$ROOTFS"/system/system_ext/lib64/libaol_jni.oplus.so "$ROOTFS"/system/lib64/libaol_jni.oplus.so \
+            "$ROOTFS"/system_ext/lib64/libaol_jni.oplus.so >/dev/null 2>&1; then
+        echo "$key=1" >> "$OVR" && "$RP" -n "$key" 0 2>/dev/null &&
+            echo "guest_props: $key 0 for the session (MediaTek AOL geofence needs libaol_jni.oplus.so, not in this image)"
     fi
     ;;
 remove)

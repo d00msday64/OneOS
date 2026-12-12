@@ -190,6 +190,9 @@ object PackageSets {
     const val ID_PIXEL18 = "pixel18"
     const val ID_EVOX_A16 = "evox-a16"
     const val ID_PIXEL18_A16 = "pixel18-a16"
+    const val ID_LINEAGE_A16 = "lineage-a16"
+    const val ID_PIXELOS_A16 = "pixelos-a16"
+    const val ID_INFINITYX_A16 = "infinityx-a16"
 
     /** Never mounted (guest_prepare.sh only keeps the host module); left out of every set. */
     const val TETHERING = "tethering_payload.img"
@@ -1071,7 +1074,7 @@ object PackageSets {
      * too, against the One UI 9 rule (its BPF maps are One UI's loader's), as the experiment.
      */
     /** Sets only a tester build's profiles offer (no APK series packs them; a tester build packs every set). */
-    val TESTER_ONLY: Set<String> = setOf(ID_ONEUI95_A16, ID_X9U_IN_1105_A16, ID_OXYGEN17_PAD_A16, ID_EVOX_A16, ID_NOTHING_A_A16, ID_PIXEL18_A16)
+    val TESTER_ONLY: Set<String> = setOf(ID_ONEUI95_A16, ID_X9U_IN_1105_A16, ID_OXYGEN17_PAD_A16, ID_EVOX_A16, ID_NOTHING_A_A16, ID_PIXEL18_A16, ID_LINEAGE_A16, ID_PIXELOS_A16, ID_INFINITYX_A16)
 
     val ONEUI95_A16 = ONEUI95.copy(
         id = ID_ONEUI95_A16,
@@ -1103,15 +1106,15 @@ object PackageSets {
      */
     val X9U_A16_OWN_PAYLOADS: List<String> = listOf("nfcservices", "npumanager", "telephonycore", "webapp")
 
-    /** The files of out/overlays_evox_a16_r6 without tethering_payload.img and cellbroadcast_payload.img, 0.5.57. */
-    private const val EVOX_A16_APPROX_BYTES = 892_972_163L + 8_388_608L + 470L // r4: telephonycore grown 8 MiB; r6: camera ID filter
+    /** The files of out/overlays_evox_a16_r7 without tethering_payload.img and cellbroadcast_payload.img, 0.5.57. */
+    private const val EVOX_A16_APPROX_BYTES = 892_972_163L + 8_388_608L + 470L + 1_928L // r4: telephonycore grown 8 MiB; r6: camera ID filter; r7: OneOSSehTouch refresh
 
     /** Filled in when the set is built (out/overlays_x9u_in_1105_a16_r7). */
-    private const val X9U_A16_APPROX_BYTES = 1_086_829_388L // r9: +32,668 B (O-Haptics, VRR)
+    private const val X9U_A16_APPROX_BYTES = 1_086_829_388L + 3_054L // r9: +32,668 B (O-Haptics, VRR); r10: OneOSSehTouch refresh
 
     val X9U_IN_1105_A16 = X9U_IN_1105_SULTRA.copy(
         id = ID_X9U_IN_1105_A16,
-        sourceDir = "out/overlays_x9u_in_1105_a16_r9", // r9: O-Haptics and Auto-select 60-120 Hz in oplus-services (PR #456)
+        sourceDir = "out/overlays_x9u_in_1105_a16_r10", // r9: O-Haptics and Auto-select 60-120 Hz in oplus-services (PR #456)
         files = (X9U_IN_1105_SULTRA.files - CAM95.toSet()) +
             A16_EXTRA_PAYLOADS.map { PackageFile("${it}_payload.img", FileRole.APEX_PAYLOAD) } +
             PackageFile(A17_CONNECTIVITY_NATIVE, FileRole.GUEST_FIX) + PackageFile("framework_patched_oneui8.jar", FileRole.GUARD_JAR) +
@@ -1226,7 +1229,7 @@ object PackageSets {
         // gave no session for user 90 and system_server died at every boot).
         // r6 (0.5.64): the three framework jars keep only camera IDs 0 and 1 (camera_aux_id_filter.py, as evox r6: the
         // flashlight tile greyed out on Samsung's camera 23, A34 EvoX R1494, 75d807056ff06967-1ff44809).
-        sourceDir = "out/overlays_evox_a16_r6",
+        sourceDir = "out/overlays_evox_a16_r7",
         files = (EVOX.files - CAM95.toSet()) +
             (A16_EXTRA_PAYLOADS + EVOX_A16_OWN_PAYLOADS).map { PackageFile("${it}_payload.img", FileRole.APEX_PAYLOAD) }
                 .filter { it !in EVOX.files } +
@@ -1234,6 +1237,28 @@ object PackageSets {
             PackageFile("framework_patched_oneui85.jar", FileRole.GUARD_JAR),
         approxBytes = EVOX_A16_APPROX_BYTES,
     )
+
+    /**
+     * 0.5.69 (owner 12-11: "pixelOS, evoX and infinityX for OneUI 8 devices"): LineageOS 24, PixelOS 17 and Infinity-X 4.1 on the phones held
+     * on One UI 8 ([Profiles.AOSP_A16_PROFILES], [Profiles.withAospOnA16]), made as [EVOX_A16] (scripts/make-a16-set.sh on
+     * lineage r22 / pixelos_onyx r10 and their images): no One UI 9.5 camera files; the image's own [A16_EXTRA_PAYLOADS] and
+     * npumanager, webapp; [A17_CONNECTIVITY_NATIVE]; framework with One UI 8's and One UI 8.5's camera codes. Untested.
+     */
+    private fun aospA16(base: PackageSet, id: String, dir: String, bytes: Long): PackageSet = base.copy(
+        id = id,
+        sourceDir = dir,
+        files = (base.files - CAM95.toSet()) +
+            (A16_EXTRA_PAYLOADS + EVOX_A16_OWN_PAYLOADS).map { PackageFile("${it}_payload.img", FileRole.APEX_PAYLOAD) }
+                .filter { it !in base.files } +
+            PackageFile(A17_CONNECTIVITY_NATIVE, FileRole.GUEST_FIX) + PackageFile("framework_patched_oneui8.jar", FileRole.GUARD_JAR) +
+            PackageFile("framework_patched_oneui85.jar", FileRole.GUARD_JAR),
+        approxBytes = bytes,
+    )
+
+    val LINEAGE_A16 = aospA16(LINEAGE, ID_LINEAGE_A16, "out/overlays_lineage_a16_r2", 717_710_958L + 1_256L) // r2: OneOSSehTouch refresh
+    val PIXELOS_A16 = aospA16(PIXELOS, ID_PIXELOS_A16, "out/overlays_pixelos_a16_r2", 688_569_007L + 1_392L) // r2: OneOSSehTouch refresh
+    /** Infinity-X 4.1 as [LINEAGE_A16] (infinityx r26 and its image); no OneOSSehTouch in its set, so no touch refresh patch. Untested. */
+    val INFINITYX_A16 = aospA16(INFINITYX, ID_INFINITYX_A16, "out/overlays_infinityx_a16_r1", 854_142_983L)
 
     /**
      * Nothing OS 5 (the Phone (3a) build, [NOTHING_A]) on the S22s held on One UI 8 (0.5.59, pull request #416 by
@@ -1250,7 +1275,7 @@ object PackageSets {
 
     val NOTHING_A_A16 = NOTHING_A.copy(
         id = ID_NOTHING_A_A16,
-        sourceDir = "out/overlays_nothing_a_a16_r4",
+        sourceDir = "out/overlays_nothing_a_a16_r5",
         files = NOTHING_A.files + (A16_EXTRA_PAYLOADS + NOTHING_A16_OWN_PAYLOADS).map { PackageFile("${it}_payload.img", FileRole.APEX_PAYLOAD) } +
             PackageFile(A17_CONNECTIVITY_NATIVE, FileRole.GUEST_FIX) + PackageFile("qti-telephony-utils_patched.jar", FileRole.FRAMEWORK_JAR) +
             // r3: One UI 8 and 8.5 camera codes (a16_camera.py), as evox-a16 (S22U R1931: camera off without them).
@@ -1258,7 +1283,7 @@ object PackageSets {
             // r4 (0.5.62 tester): Nothing's Settings with its Android 17 connectivity calls guarded
             // (nothing_settings_a16_connectivity.py; S22U b6b156cbb098bcfc: Settings crashed on shouldShowAvoidBadWifiToggle).
             PackageFile("NothingSettings_patched.apk", FileRole.GUEST_FIX) + PackageFile("NothingSettings_patched.apk.src_sha256", FileRole.GUEST_FIX),
-        approxBytes = 1_231_255_165L,
+        approxBytes = 1_231_255_165L + 3_264L, // r5: OneOSSehTouch refresh (services_patched.jar)
     )
 
     /**
@@ -1332,7 +1357,7 @@ object PackageSets {
         id = ID_PIXEL18_A16,
         // r6 (0.5.64): SettingsGoogle_patched.apk without One UI 8's missing connectivity call (nothing_settings_a16_connectivity.py;
         // S22 Ultra 76c80deb53d39ccd: Settings search crashed on shouldShowAvoidBadWifiToggle).
-        sourceDir = "out/overlays_pixel18_a16_r6",
+        sourceDir = "out/overlays_pixel18_a16_r7",
         files = (PIXEL18.files - CAM95.toSet()) +
             PIXEL18_A16_PAYLOADS.map { PackageFile("${it}_payload.img", FileRole.APEX_PAYLOAD) }.filter { it !in PIXEL18.files } +
             PackageFile(A17_CONNECTIVITY_NATIVE, FileRole.GUEST_FIX) + PackageFile("framework_patched_oneui8.jar", FileRole.GUARD_JAR) +
@@ -1340,10 +1365,10 @@ object PackageSets {
             // r4 (0.5.62 tester): Android 18's Telecom takes its resources/UI apps from /system/priv-app too
             // (a18_telecom_priv_app.py; S22U db979e9840332bcd: String resource ID #0x0 binding TelecomService).
             PackageFile("service-telecom_patched.jar", FileRole.GUEST_FIX) + PackageFile("service-telecom_patched.jar.src_sha256", FileRole.GUEST_FIX),
-        approxBytes = 1_129_854_998L + 8_183_808L, // r6: SettingsGoogle_patched.apk with its classes3.dex appended (+8,183,808 B); r2: services_patched.jar with oneui_mmac_empty_signer.py (S22U: MMAC policy); r3: guards.txt comment no longer read as a guard line; r4: service-telecom_patched.jar; r5: tzdata_payload.img
+        approxBytes = 1_129_854_998L + 8_183_808L + 1_572L, // r7: OneOSSehTouch refresh (services_patched.jar); r6: SettingsGoogle_patched.apk with its classes3.dex appended (+8,183,808 B); r2: services_patched.jar with oneui_mmac_empty_signer.py (S22U: MMAC policy); r3: guards.txt comment no longer read as a guard line; r4: service-telecom_patched.jar; r5: tzdata_payload.img
     )
 
-    val ALL: List<PackageSet> = listOf(N6_GLOBAL_F8, N6_F8U, X9U_IN_1105_SULTRA, PIXEL_F8U, PIXEL_SULTRA, PIXEL_F8, PIXEL9_SULTRA, INFINITYX, HYPER_F8U, HYPER_HK, NOTHING_F8U, NOTHING_A, OXYGEN16, OXYGEN17_PAD, ORIGINOS, LINEAGE, ONEUI95, ONEUI95_F8, ONEUI95_A16, X9U_IN_1105_A16, OXYGEN17_PAD_A16, NOTHING_A_A16, PIXELOS, EVOX, ANDROID18, PIXEL18, EVOX_A16, PIXEL18_A16)
+    val ALL: List<PackageSet> = listOf(N6_GLOBAL_F8, N6_F8U, X9U_IN_1105_SULTRA, PIXEL_F8U, PIXEL_SULTRA, PIXEL_F8, PIXEL9_SULTRA, INFINITYX, HYPER_F8U, HYPER_HK, NOTHING_F8U, NOTHING_A, OXYGEN16, OXYGEN17_PAD, ORIGINOS, LINEAGE, ONEUI95, ONEUI95_F8, ONEUI95_A16, X9U_IN_1105_A16, OXYGEN17_PAD_A16, NOTHING_A_A16, PIXELOS, EVOX, ANDROID18, PIXEL18, EVOX_A16, PIXEL18_A16, LINEAGE_A16, PIXELOS_A16, INFINITYX_A16)
 
     fun byId(id: String, sets: List<PackageSet> = ALL): PackageSet? = sets.firstOrNull { it.id == id }
 }

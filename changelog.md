@@ -1308,3 +1308,46 @@ New in 0.5.66: **a hotfix for 0.5.65's voice wake-up check**, and calls on Color
   and jank, and Google Assistant gone). "Hey Google" stays off.
 - **Calls on ColorOS 17 on the Galaxy S23 FE, S22s, A25, A33 and A53 (One UI 8)**: Samsung's calling service is added
   again on these phones, so VoLTE registers; where there is no 3G or 2G (Australia), every call failed at once.
+
+New in 0.5.67: **a hotfix for 0.5.66: systems stuck on the boot logo.** A note added to the audio keeper in
+0.5.66 had an apostrophe in it, inside the keeper's own quoted script, which ended that script early: the
+keeper's loop then ran in the guest's start script and the guest never started its framework (S23 FE and A34
+ColorOS reports). Every guest with the audio keeper was affected; nothing else changes.
+
+New in 0.5.68: **calls on ColorOS and Pixel 18 on the Galaxy S23 FE, S22s, A25, A33 and A53 (One UI 8)**: 0.5.66's
+Samsung IMS fix only ran for images with their own apex folder in system_ext, so on the Find X9 Ultra IN ColorOS
+build and Pixel 18 IMS stayed off, VoLTE never registered and calls failed where there is no 3G (S23 FE R2707).
+IMS now follows the copy of system_ext's top level on these kernels, for every system. **5G for the AOSP-based
+systems** (Pixel, Evolution X, Infinity-X, LineageOS, PixelOS, Nothing OS, HyperOS, OxygenOS Pad): Samsung's
+radio reported no NR to them; telephony now adds it where One UI has 5G (confirmed on the Galaxy A26). **The Galaxy
+A37 5G** (SM-A376, Exynos 1480) with the A55's systems, untested. HyperOS no longer shows "Can't get a valid
+device ID" (Xiaomi Cloud Backup's config job). ColorOS turns its fingerprint unlock switch on for every phone with
+carried prints (S23 FE). For the AOSP systems: low-latency drawing threads on Qualcomm phones, system_server fully
+compiled, window blur on Galaxy A and M phones, and Pixel 18's 60 Hz brightness zone only on the always-on
+display (the awake screen at the lowest auto brightness was held at 60 Hz).
+
+New in 0.5.69: **Evolution X, PixelOS, Infinity-X and LineageOS on the phones held on One UI 8** (S22s, S23 FE, A06,
+A07 5G, A24, A25, A33, A53, E55/F55), each with a set made for One UI 8 (scripts/make-a16-set.sh); Evolution X booted
+on the S22s in tester builds, the others are untested. Debloat also sets aside the store-updated copies of the apps it
+hides (they stayed installed) and brings them back when shown again. LineageOS 24 shows Settings' Smooth display.
+**Notifications on time on Pixel 18 and the AOSP systems with Google's apps**: their Pixel config
+put the phone into deep Doze 15 seconds after the screen went off, so messages waited until the next maintenance
+window, up to hours apart (a Telegram message on the Galaxy A36 arrived 7.5 minutes late). OneOS now gives them
+Android's own timings (deep Doze after 30 minutes off), only where the system's are shorter. **Smoothness helper
+fixed**: 0.5.68's low-latency marking on Qualcomm phones also boosted OneOS's own background helpers and kept a
+growing list all session; it now marks only the system's apps, SystemUI and window animations. **ColorOS 17 starts again on the One UI 8
+phones** (S22s, S23 FE): 0.5.68's call setup for systems without their own system_ext apex folder left a black screen
+(S22 Ultra Exynos, S23 FE); back to 0.5.67's. **Battery usage on Pixel 18 and the AOSP systems**: Settings showed no
+apps (and 0 min screen time until used) after a full charge, because a Galaxy carries only Android's placeholder power
+figures; OneOS now gives these systems power estimates, so the app list shows.
+
+New in 0.5.70: **PixelOS and Infinity-X start on the F55/E55** (One UI 8 phones with the older kernel: S22s, S23 FE,
+A25, A33, A53, E55/F55): without overlayfs on system_ext the empty hwservicemanager that tells these images HIDL is
+there was never placed, so SurfaceFlinger found no display composer and aborted (black screen). On the S22s (One UI 8.0) the display starts now, but
+system_server still dies in Telecom (TelecomResourceId: String resource ID #0x0), not fixed yet. **Pixel 18 on One UI 8**:
+a second start in the same boot stayed on the logo (ro.sys.pi_creator_bal_delegation_key left blank by the first
+session). **Fingerprint on the Galaxy S23 FE**: its HAL speaks only Samsung's HIDL interface, so OneOS's finger
+down/up never reached it; it now goes there as One UI sends it. **Fingerprint on the Galaxy A34** and other panels
+without local HBM: full brightness under the finger again (the sensor scanned in the dark). **ColorOS on MediaTek
+phones**: the location service no longer crash-loops on MediaTek's AOL geofence library (heat, battery). New, untested:
+**Galaxy M55s** systems like the F55/E55, and **Galaxy Tab S10 Lite / Lite 5G** (OxygenOS 17 for tablets, One UI 9.5).

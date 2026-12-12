@@ -4069,6 +4069,21 @@ while true; do
                 mkdir $STAGE/data/oneos_fod_offscreen_default 2>/dev/null
                 echo '[UI Activator] Off-screen FOD: show_fingerprint_when_screen_off=1 seeded once'
             fi
+            # 0.5.67: ColorOS's lock screen listens for a finger only with oplus_customize_fingerprint_unlock_switch=1
+            # (SystemUI FingerSwitchHelper), which only its own enrolment wizard sets. The block above sets it on
+            # local-HBM phones alone; the S23 FE (optical, no local HBM) kept 0 with One UI's 2 prints carried and
+            # its sensor never unlocked (R2623). Once per stage on every ColorOS phone with fingerprints listed, so a
+            # later switch-off in Settings stays.
+            if [ $GUEST_OPLUS = 1 ] && [ \"${ONEOS_GUEST_FP_UNLOCK_DEFAULT:-1}\" = 1 ] &&
+               [ ! -e $STAGE/data/oneos_fp_unlock_default ] && [ ! -L $STAGE/data/oneos_fp_unlock_default ] &&
+               grep -q '<fingerprint ' $STAGE/data/system/users/0/settings_fingerprint.xml 2>/dev/null; then
+                FPUS=\$($BB nsenter -t \$PID -m /system/bin/sh /data/oneos_genv.sh /system/bin/settings get secure oplus_customize_fingerprint_unlock_switch 2>/dev/null)
+                if [ \"\$FPUS\" != 1 ]; then
+                    timeout 10 $BB nsenter -t \$PID -m /system/bin/sh /data/oneos_genv.sh /system/bin/settings put secure oplus_customize_fingerprint_unlock_switch 1 >/dev/null 2>&1
+                fi
+                mkdir $STAGE/data/oneos_fp_unlock_default 2>/dev/null
+                echo \"[UI Activator] Fingerprint unlock switch on once (was \${FPUS:-unset})\"
+            fi
             # One UI's screen mode on every panel (0.4.38): the vendor render
             # intent recorded before the switch, as SurfaceFlinger's display color
             # setting (transaction 1023; 256 and up are vendor intents). The panels'
@@ -4196,9 +4211,14 @@ while true; do
                         $BB nsenter -t \$PID -m /system/bin/sh /data/oneos_genv.sh /system/bin/settings put system system_material_stroke_enable 1 2>/dev/null &&
                             touch $STAGE/data/oneos_glass_default && echo \"[UI Activator] ColorOS full glass on once (window blur, material blur and edge)\"
                     fi
-                elif [ ! -f $STAGE/data/oneos_blur_default ]; then
-                        $BB nsenter -t \$PID -m /system/bin/sh /data/oneos_genv.sh /system/bin/settings put global disable_window_blurs 1 2>/dev/null &&
-                            touch $STAGE/data/oneos_blur_default && echo \"[UI Activator] window blur off once (mid-range Galaxy; Developer options > Allow window-level blurs, or on Android 17 Accessibility > Color and motion > Reduce blur effects, turn it back on)\"
+                elif [ $GUEST_BLUR = 1 ] && [ ! -e $STAGE/data/oneos_blur_on_default ] && [ ! -L $STAGE/data/oneos_blur_on_default ]; then
+                    # 0.5.66 (owner, A36 PixelOS 17 12-10: even with blur on): every system keeps window blur, as
+                    # ColorOS since 0.5.57; the 0.5.62 GPU floor (500 MHz) carries it (A36 PixelOS with blur: launcher
+                    # 6 %, SystemUI 9 % janky frames). Once per guest data, so stages that had the 0.5.14 blur-off
+                    # default get blur back once and a later choice in the guest stays. mkdir, never touch: the
+                    # guest can write its data and may have left a link there.
+                    $BB nsenter -t \$PID -m /system/bin/sh /data/oneos_genv.sh /system/bin/settings put global disable_window_blurs 0 2>/dev/null &&
+                        mkdir $STAGE/data/oneos_blur_on_default 2>/dev/null && echo \"[UI Activator] window blur on once (mid-range Galaxy, as ColorOS)\"
                 fi ;;
             esac
             # Nothing OS haptics at full strength once per guest data (0.5.15). Nothing hides Android's vibration
@@ -4385,6 +4405,19 @@ while true; do
                 $BB nsenter -t \$PID -m /system/bin/sh /data/oneos_genv.sh /system/bin/settings put global enable_cache_quota_calculation 0 >/dev/null 2>&1 &&
                     echo \"[UI Activator] cache quotas: calculation off (was \${CQ:-unset}; installd.setAppQuota is blocked in the container)\"
             fi
+            # Doze timings (owner 12-11, A36 Pixel 18 off charge: notifications late): Google's Pixel config
+            # overlays (Pixel 18, and the GApps AOSP systems carrying them) set device_idle inactive, sensing,
+            # locating and idle-after-inactive to 15 s, so the guest was in deep Doze under a minute after the
+            # screen went off with its next window 1-6 h away; a Telegram message waited 7.5 min, then arrived
+            # at once with Android's own 30 min / 4 min / 30 s / 30 min (A36, live). Only when the system's
+            # value is under 30 min and nothing set device_idle_constants. Every boot, every guest.
+            DIN=\$($BB nsenter -t \$PID -m /system/bin/sh /data/oneos_genv.sh /system/bin/cmd overlay lookup android android:integer/device_idle_inactive_to_ms 2>/dev/null)
+            DIC=\$($BB nsenter -t \$PID -m /system/bin/sh /data/oneos_genv.sh /system/bin/settings get global device_idle_constants 2>/dev/null)
+            case \"\$DIN\" in *[!0-9]*|'') DIN='' ;; esac
+            if [ -n \"\$DIN\" ] && [ \"\$DIN\" -lt 1800000 ] && { [ -z \"\$DIC\" ] || [ \"\$DIC\" = null ]; }; then
+                $BB nsenter -t \$PID -m /system/bin/sh /data/oneos_genv.sh /system/bin/settings put global device_idle_constants inactive_to=1800000,sensing_to=240000,locating_to=30000,idle_after_inactive_to=1800000,motion_inactive_to=600000 >/dev/null 2>&1 &&
+                    echo \"[UI Activator] Doze: Android's timings (deep Doze 30 min after screen off; the system's own: \${DIN} ms)\"
+            fi
             # Knox's edmnativehelper, which One UI's cameraserver (shared with the
             # guest, left running) asks on every camera open. Only One UI's
             # system_server registers that name and the switch stops it, so the
@@ -4495,6 +4528,17 @@ while true; do
                 fi
                 $BB timeout 15 $BB nsenter -t \$PID -m /system/bin/sh /data/oneos_genv.sh /system/bin/pm disable-user --user 0 com.miui.cloudservice >/dev/null 2>&1 &&
                     echo \"[UI Activator] Mi Cloud off (no device id it accepts on a Galaxy)\"
+            fi
+            # (R2598, R2604, S23+ HyperOS): the popup Can not get a valid device ID came back from Xiaomi Cloud Backup
+            # (com.miui.cloudbackup), not Mi Cloud. Its FetchCloudConfigJobService runs on the job scheduler, asks miui.telephony
+            # for the IMEI and gets IllegalDeviceException (the Galaxy modem HAL has no getImei for it), and shows the popup.
+            # Only that job service is turned off (pm disable, component state 2); the backup app and its settings stay.
+            # Once per stage. ONEOS_GUEST_MIUI_CLOUDBACKUP_FIX=0 leaves it alone.
+            if [ $GUEST_MIUI = 1 ] && [ \"${ONEOS_GUEST_MIUI_CLOUDBACKUP_FIX:-1}\" = 1 ] && [ ! -e $STAGE/data/oneos_cloudbackup_job_off ]; then
+                if $BB timeout 15 $BB nsenter -t \$PID -m /system/bin/sh /data/oneos_genv.sh /system/bin/pm disable com.miui.cloudbackup/com.miui.cloudbackup.cloudcontrol.FetchCloudConfigJobService 2>/dev/null | grep -q disabled; then
+                    touch $STAGE/data/oneos_cloudbackup_job_off
+                    echo \"[UI Activator] Xiaomi Cloud Backup: its device-id job (FetchCloudConfigJobService) turned off\"
+                fi
             fi
             # Samsung's speaker tuning (experiment, 0.4.58). One UI's audioserver
             # runs Dolby (DAX3 with Samsung's speaker endpoint tuning), SoundBooster
@@ -5915,6 +5959,19 @@ while true; do
                 fi
                 mkdir $STAGE/data/oneos_doze_charge_default 2>/dev/null
             fi
+            # 0.5.69 (LineageOS 24 built for the OnePlus 15, S23 Ultra user, 12-11): its Settings has
+            # config_show_smooth_display false and the device overlay that would set it is not on a Galaxy, so both
+            # Display's Smooth display and Developer options' Force peak refresh rate were hidden (the screen still
+            # ran up to 120 Hz on its own). Settings' own flag through a fabricated overlay, like the doze ones; Settings
+            # still hides the switch on a 60 Hz panel. A36: the overlay changed Settings' lookup live.
+            if [ $GUEST_AOSP_SYSUI = 1 ]; then
+                SSD=\$(timeout 20 $BB nsenter -t \$PID -m /system/bin/sh /data/oneos_genv.sh /system/bin/cmd overlay lookup com.android.settings com.android.settings:bool/config_show_smooth_display 2>/dev/null | tr -d '\r' | head -n 1)
+                if [ \"\$SSD\" = false ]; then
+                    gxo fabricate --target com.android.settings --name OneOSSmoothDisplay com.android.settings:bool/config_show_smooth_display 0x12 0xffffffff &&
+                        gxo enable --user 0 com.android.shell:OneOSSmoothDisplay &&
+                        echo \"[UI Activator] Settings: Smooth display (refresh rate) shown (config_show_smooth_display was false)\"
+                fi
+            fi
             # AOD (Pixel on the Z Fold8 Ultra, 0.4.59 test): a Pixel names its doze
             # service and \"AOD available\" in its vendor overlay, and a guest runs on
             # One UI's vendor, so the guest's dream manager had getDozeComponent()=null
@@ -5991,7 +6048,7 @@ while true; do
                         # local overrides as well (device_config override): plain puts were reset by the next flag sync
                         # after a few minutes, and AOD flickered again for a moment every 5-10 minutes (owner, 12-06).
                         gxo disable --user 0 com.android.shell:OneOSDozeDisplayState
-                        timeout 20 $BB nsenter -t \$PID -m /system/bin/sh /data/oneos_genv.sh /system/bin/sh -c 'for kv in refresh_rate_in_zone=60 peak_refresh_rate_brightness_thresholds=1 peak_refresh_rate_ambient_thresholds=-1; do device_config override display_manager \${kv%%=*} \${kv#*=}; device_config put display_manager \${kv%%=*} \${kv#*=}; done' >/dev/null 2>&1
+                        timeout 20 $BB nsenter -t \$PID -m /system/bin/sh /data/oneos_genv.sh /system/bin/sh -c 'for kv in refresh_rate_in_zone=0 peak_refresh_rate_brightness_thresholds=1 peak_refresh_rate_ambient_thresholds=-1; do device_config override display_manager \${kv%%=*} \${kv#*=}; device_config put display_manager \${kv%%=*} \${kv#*=}; done' >/dev/null 2>&1
                         if [ ! -d $STAGE/data/oneos_screen_off_fp_default ]; then
                             SOF=\$(timeout 20 $BB nsenter -t \$PID -m /system/bin/sh /data/oneos_genv.sh /system/bin/settings get secure screen_off_udfps_enabled 2>/dev/null | tr -d '\r')
                             [ \"\$SOF\" = null ] && timeout 20 $BB nsenter -t \$PID -m /system/bin/sh /data/oneos_genv.sh /system/bin/settings put secure screen_off_udfps_enabled 1 >/dev/null 2>&1
@@ -6539,6 +6596,112 @@ AODFPEOF
     chmod 700 "$STAGE/oneos_aodfp.sh"
     $BB sh -c "echo \$\$ > /sys/fs/cgroup/cgroup.procs 2>/dev/null; exec /system/bin/sh $STAGE/oneos_aodfp.sh $STAGE $BB" </dev/null >/dev/null 2>&1 &
     echo "Fingerprint from AOD: Samsung's touch IC press on the sensor goes to SystemUI ($STAGE/aodfp.log)"
+fi
+
+# 0.5.67 (owner, A36 Pixel 18 12-10: "how tf ColorOS became so smooth"): ColorOS, made for Snapdragon, has its
+# framework tell Qualcomm's perf HAL what draws (ANDR-PERF locks, UIFirst: S22+ and S26+ ColorOS reports), which
+# marks those threads low-latency and boosted in WALT, the kernel's scheduler. Pixel's framework is made for
+# Tensor and never calls it (no ANDR-PERF line in a Pixel 18 session). This helper does the marking itself:
+# every 3 s it reads the top-app group and marks the main and RenderThread threads of each app it has not seen
+# (pid and start time), and the window animation threads of SystemUI and system_server. Live on the A36, Pixel 18:
+# "definitely slightly better". Qualcomm WALT kernels only; ColorOS marks its own. ONEOS_GUEST_UX_BOOST=0 leaves it.
+if [ $GUEST_OPLUS = 0 ] && [ "${ONEOS_GUEST_UX_BOOST:-1}" = 1 ] && [ -w /proc/sys/walt/sched_low_latency ] &&
+   [ -w /proc/sys/walt/sched_per_task_boost ] && [ -d /dev/cpuset/top-app ]; then
+    cat > "$STAGE/oneos_uxboost.sh" <<'UXBOOSTEOF'
+#!/system/bin/sh
+# WALT low latency + per-task boost for the drawing threads: oneos_uxboost.sh <stage>.
+STAGE=$1
+W=/proc/sys/walt
+L=$STAGE/uxboost.log
+SEEN=' '
+n=0
+mark() { echo "$1 1" > $W/sched_low_latency 2>/dev/null; echo "$1 1" > $W/sched_per_task_boost 2>/dev/null; }
+echo "$(date +%T) start" > $L
+last=''
+while [ -s $STAGE/guest_mntns ] && [ ! -f $STAGE/data/oneos_rec_stop ]; do
+    cur=$(cat /dev/cpuset/top-app/cgroup.procs 2>/dev/null | tr '\n' ' ')
+    if [ "$cur" != "$last" ]; then
+        last=$cur
+        NEW=' '
+        for p in $cur; do
+            read -r st < /proc/$p/stat 2>/dev/null || continue
+            set -- ${st##*) }
+            k="$p:${20}"
+            NEW="$NEW$k "
+            case "$SEEN" in *" $k "*) continue ;; esac
+            # 0.5.69: the guest's own processes only. top-app also holds One UI's side, OneOS's helpers
+            # (logcat, sleep, getevent started from the app while it was in front): S24U EvoX 0.5.68 report
+            # marked 40 of them and logged no guest app.
+            [ -e /proc/$p/root/data/oneos_genv.sh ] || continue
+            read -r c < /proc/$p/cmdline 2>/dev/null
+            case "$c" in /*|'') continue ;; esac
+            m=0
+            for t in /proc/$p/task/*; do
+                read -r tn < $t/comm 2>/dev/null || continue
+                case "$c:$tn" in
+                    system_server:android.anim|system_server:android.anim.lf|system_server:android.display) ;;
+                    system_server:*) continue ;;
+                    *:RenderThread|*:wmshell.anim|*:wmshell.main|*:shell-transitio) ;;
+                    *) [ "${t##*/}" = "$p" ] || continue ;;
+                esac
+                mark "${t##*/}"; m=$((m + 1))
+            done
+            n=$((n + 1)); [ $n -le 40 ] && echo "$(date +%T) $c: $m thread(s)" >> $L
+        done
+        # Only what is in top-app now: the list grew by every helper's sleep pid all session and was
+        # searched for each process every 3 s.
+        SEEN=$NEW
+    fi
+    sleep 3
+done
+echo "$(date +%T) stop" >> $L
+UXBOOSTEOF
+    chmod 700 "$STAGE/oneos_uxboost.sh"
+    $BB sh -c "echo \$\$ > /sys/fs/cgroup/cgroup.procs 2>/dev/null; exec /system/bin/sh $STAGE/oneos_uxboost.sh $STAGE" </dev/null >/dev/null 2>&1 &
+    echo "UX boost: the drawing threads of the app in use, SystemUI and window animations low-latency in WALT ($STAGE/uxboost.log)"
+fi
+
+# 0.5.66 (owner, A36 Pixel 18 12-10: "feels like 60 Hz" in a dark room): the 12-06 60 Hz zone for AOD (brightness 0,
+# UI activator above) also caught the awake screen at the lowest auto brightness (16/255 read as 0 by
+# DisplayModeDirector): 60 Hz pinned, switching off, while in use. The zone is off from the start (refresh_rate_in_zone
+# 0) and this watcher turns it on only while the guest is not awake (AOD), from its wakefulness.
+# 0.5.68: dumpsys power (a process in the guest and a binder dump) only when the panel's backlight or dpms value
+# changes (read every 2 s by the shell itself, no process), or once a minute; system_server's pid kept while it lives.
+# ONEOS_GUEST_P18_AOD=0 leaves the AOD handling out, this with it.
+if [ $GUEST_P18 = 1 ] && [ "${ONEOS_GUEST_P18_AOD:-1}" = 1 ]; then
+    cat > "$STAGE/oneos_aodzone.sh" <<'AODZEOF'
+#!/system/bin/sh
+# oneos_aodzone.sh <stage> <busybox>: DisplayModeDirector's 60 Hz low zone on AOD only (Pixel 18).
+STAGE=$1
+BB=${2:-busybox}
+L=$STAGE/aodzone.log
+last=''; n=0; G=''; sig0=''; t=0
+echo "$(date +%T) start" > $L
+while [ -s $STAGE/guest_mntns ] && [ ! -f $STAGE/data/oneos_rec_stop ]; do
+    sleep 2
+    if [ -z "$G" ] || [ ! -e /proc/$G/root/data/oneos_genv.sh ]; then
+        G=''; sig0=''; last=''
+        for p in $(pidof system_server); do [ -e /proc/$p/root/data/oneos_genv.sh ] && G=$p; done
+        [ -n "$G" ] || continue
+    fi
+    sig=''
+    for f in /sys/class/backlight/*/brightness /sys/class/drm/card0-*/dpms; do v=''; read -r v < $f 2>/dev/null; sig="$sig $v"; done
+    t=$((t + 1))
+    [ "$sig" = "$sig0" ] && [ $t -lt 30 ] && continue
+    sig0=$sig; t=0
+    w=$($BB timeout 10 $BB nsenter -t $G -m /system/bin/sh /data/oneos_genv.sh /system/bin/dumpsys power 2>/dev/null | sed -n 's/^ *mWakefulness=//p' | head -n 1)
+    case "$w" in Awake) z=0 ;; Dozing|Asleep) z=60 ;; *) continue ;; esac
+    [ "$z" = "$last" ] && continue
+    $BB timeout 10 $BB nsenter -t $G -m /system/bin/sh /data/oneos_genv.sh /system/bin/device_config override display_manager refresh_rate_in_zone $z >/dev/null 2>&1 &&
+        $BB timeout 10 $BB nsenter -t $G -m /system/bin/sh /data/oneos_genv.sh /system/bin/device_config put display_manager refresh_rate_in_zone $z >/dev/null 2>&1 &&
+        last=$z
+    n=$((n + 1)); [ $n -le 40 ] && echo "$(date +%T) $w: refresh_rate_in_zone $z" >> $L
+done
+echo "$(date +%T) stop" >> $L
+AODZEOF
+    chmod 700 "$STAGE/oneos_aodzone.sh"
+    $BB sh -c "echo \$\$ > /sys/fs/cgroup/cgroup.procs 2>/dev/null; exec /system/bin/sh $STAGE/oneos_aodzone.sh $STAGE $BB" </dev/null >/dev/null 2>&1 &
+    echo "Pixel 18: 60 Hz zone on AOD only ($STAGE/aodzone.log)"
 fi
 
 # Heat cap (S25 Ultra af6c2b17; owner 2026-10-27: cap only when hot). One UI's

@@ -98,11 +98,11 @@ val packageSets: Map<String, Pair<File, List<String>>> = linkedMapOf(
     // Tester builds (oneui8test3): One UI 9.5 on One UI 8, the r10 files plus the image's own modules One UI 8 cannot lend (tethering among them).
     "oneui95-a16" to (File(repoRoot, "out/overlays_oneui95_a16_r11") to listOf("tethering_payload.img")),
     // ColorOS 17 on the S22s held on One UI 8 (0.5.51): the X9U IN set for One UI 8. Tethering stays One UI's.
-    "x9u-in-1105-a16" to (File(repoRoot, "out/overlays_x9u_in_1105_a16_r9") to listOf("tethering_payload.img", "OneOSWallpapersFoldGrid.apk")),
+    "x9u-in-1105-a16" to (File(repoRoot, "out/overlays_x9u_in_1105_a16_r10") to listOf("tethering_payload.img", "OneOSWallpapersFoldGrid.apk")),
     // Unofficial (2026-12-03): OxygenOS 17 for tablets on the Tab S8 Ultra's One UI 8 (PackageSets.OXYGEN17_PAD_A16).
     "oxygen17pad-a16" to (File(repoRoot, "out/overlays_oxygen17pad_a16_r1") to listOf("tethering_payload.img", "OneOSWallpapersFoldGrid.apk", "OneOSFoldCutout.apk", "OneOSTabletQs.apk", "oneos-apex-requires.txt")),
     // Nothing OS 5 on the S22s held on One UI 8 (0.5.59, pull request #416 by ItsJustJoshDev). Tethering stays One UI's.
-    "nothing-a-a16" to (File(repoRoot, "out/overlays_nothing_a_a16_r4") to listOf("tethering_payload.img")),
+    "nothing-a-a16" to (File(repoRoot, "out/overlays_nothing_a_a16_r5") to listOf("tethering_payload.img")),
     // PixelOS 17 (0.5.35): the POCO F7 build for the ARMv8.2 Galaxy A series.
     "pixelos" to (File(repoRoot, "out/overlays_pixelos_onyx_r10") to listOf("tethering_payload.img", "cellbroadcast_payload.img")),
     // Evolution X 12.4 (0.5.56): the Redmi Note 13 Pro 5G build for the Galaxy A36 (testing).
@@ -115,9 +115,14 @@ val packageSets: Map<String, Pair<File, List<String>>> = linkedMapOf(
     // 0.5.57 testing APK only (-Poneos.aospOnA16=true, below; owner 12-03: "add evox to s22 this build", "post a test apk
     // with EvoX in testing topic"): Evolution X on the S22s held on One UI 8, the evox r5 files for One UI 8
     // (scripts/make-a16-set.sh). Left out of every other build, so they neither list it nor need its files uploaded.
-    if (aospOnA16Requested) put("evox-a16", File(repoRoot, "out/overlays_evox_a16_r6") to listOf("tethering_payload.img", "cellbroadcast_payload.img"))
+    // 0.5.69 (owner 12-11: "pixelOS, evoX and infinityX for OneUI 8 devices"): every build, with PixelOS, Infinity-X and
+    // LineageOS for One UI 8 (Profiles.withAospOnA16, Profiles.AOSP_A16_PROFILES).
+    put("evox-a16", File(repoRoot, "out/overlays_evox_a16_r7") to listOf("tethering_payload.img", "cellbroadcast_payload.img"))
     // Pixel 18 with its One UI 8 set (0.5.62 tester APK on the S22s; every build from 0.5.64: Profiles.withPixel18OnA16).
-    put("pixel18-a16", File(repoRoot, "out/overlays_pixel18_a16_r6") to listOf("tethering_payload.img", "cellbroadcast_payload.img"))
+    put("pixel18-a16", File(repoRoot, "out/overlays_pixel18_a16_r7") to listOf("tethering_payload.img", "cellbroadcast_payload.img"))
+    put("lineage-a16", File(repoRoot, "out/overlays_lineage_a16_r2") to listOf("tethering_payload.img", "cellbroadcast_payload.img"))
+    put("pixelos-a16", File(repoRoot, "out/overlays_pixelos_a16_r2") to listOf("tethering_payload.img", "cellbroadcast_payload.img"))
+    put("infinityx-a16", File(repoRoot, "out/overlays_infinityx_a16_r1") to listOf("tethering_payload.img", "cellbroadcast_payload.img"))
 }
 // The series downloads (0.4.25): -Poneos.series=<id> packs only the sets that
 // app-android/packages/series.txt lists for it (ApkSeries keeps the same lists,
@@ -208,6 +213,9 @@ val sessionScripts: Map<String, File> = linkedMapOf(
     "OneOSGsi18Corners.apk" to File(repoRoot, "switcher/assets/OneOSGsi18Corners.apk"),
     "OneOSPixel18Display.apk" to File(repoRoot, "switcher/assets/OneOSPixel18Display.apk"),
     "OneOSDefaultRefresh.apk" to File(repoRoot, "switcher/assets/OneOSDefaultRefresh.apk"),
+    // 0.5.69: power estimates for the Pixel-family guests (switcher/overlays/power_profile; RRO=power_profile
+    // scripts/build-pixel-doze-rro.sh); guest_prepare.sh puts it in the guest's /oem/overlay.
+    "OneOSPowerProfile.apk" to File(repoRoot, "switcher/assets/OneOSPowerProfile.apk"),
     // HyperOS guests: automatic brightness while dozing (switcher/overlays/hyperos_doze, scripts/build-hyperos-doze-rro.sh);
     // guest_prepare.sh puts it in the guest's /oem/overlay only for a HyperOS image.
     "OneOSHyperDoze.apk" to File(repoRoot, "switcher/assets/OneOSHyperDoze.apk"),
@@ -229,6 +237,8 @@ val sessionScripts: Map<String, File> = linkedMapOf(
     // Unofficial (2026-12-09): One UI 9.5 on a Galaxy Tab without the S26 Ultra's Privacy display (switcher/overlays/tab_settings)
     // and the Tab S8 Ultra's fingerprint light tables (switcher/overlays/tab_s8u_fingerprint); scripts/build-tab-rro.sh.
     "OneOSTabSettings.apk" to File(repoRoot, "switcher/assets/OneOSTabSettings.apk"),
+    "OneOSTabNoCutout.apk" to File(repoRoot, "switcher/assets/OneOSTabNoCutout.apk"),
+    "OneOSTabS8LcdBrightness.apk" to File(repoRoot, "switcher/assets/OneOSTabS8LcdBrightness.apk"),
     "OneOSTabS8uFingerprint.apk" to File(repoRoot, "switcher/assets/OneOSTabS8uFingerprint.apk"),
     // Unofficial (2026-12-09): One UI 9.5's Settings without Screen resolution on a Galaxy Tab, a byte patch of its
     // SecSettings.apk (switcher/patches/tab_settings_resolution/make_patch.py) that guest_prepare.sh applies to a copy.
@@ -647,8 +657,8 @@ android {
         // 0.5.00 (129, published 11-13): every system on the S23 family (SM8550, HIDL audio HAL) plays A2DP through
         // the vendor's Bluetooth module with offload off, as One UI does; 0.4.99's bridge got the session but the
         // offload path failed with -38 (ColorOS 7eeafc87, 5528e31a; Pixel e353ca45). Not tried yet.
-        versionCode = 209
-        versionName = "0.5.66"
+        versionCode = 213
+        versionName = "0.5.70"
         // 0.4.56 (73), TEST CHANNEL ONLY: the Find N6 set's Theme Store logs every OkHttp request and reply (n6g_r7,
         // patches/theme_store_netlog.py) for the owner's "No Data" log; the next public build goes back to n6g_r6.
         // Send to the OneOS team (0.4.29, both editions): the report service's

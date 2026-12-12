@@ -394,7 +394,7 @@ class ProfilesTest {
                 Profiles.A26, Profiles.A17, Profiles.A16, Profiles.S_9965, Profiles.A16_4G, Profiles.A16_S166, Profiles.A35, Profiles.A54, Profiles.A27, Profiles.A17_5G, Profiles.FLIP7_FE,
                 Profiles.A06, Profiles.A07_5G, Profiles.A15, Profiles.A24, Profiles.A25, Profiles.A33, Profiles.A34, Profiles.A53, Profiles.E55,
                 Profiles.S_FE_9925, Profiles.S_FE_8450, Profiles.S_PLUS_9925, Profiles.S_ULTRA_9925, Profiles.S_ULTRA_8450,
-                Profiles.A55, Profiles.S25_FE, Profiles.S_8450, Profiles.M55S, Profiles.S_ULTRA_8450_JP, Profiles.S_PLUS_9945,
+                Profiles.A55, Profiles.A37, Profiles.S25_FE, Profiles.S_8450, Profiles.M55S, Profiles.S_ULTRA_8450_JP, Profiles.S_PLUS_9945,
                 Profiles.S_ULTRA_8550_JP, Profiles.S_9925, Profiles.A16_MTK, Profiles.S_8550_JP,
                 Profiles.M35, Profiles.M36, Profiles.A15_5G, Profiles.S_PLUS_8650,
                 // 0.5.28: the Galaxy S26 FE (Exynos 2500), the Z Flip7's systems on the bar settings.
@@ -410,6 +410,8 @@ class ProfilesTest {
                 Profiles.TAB_S11_ULTRA,
                 // 0.5.57: the Galaxy Tab S11 Ultra 5G (findings of 2026-12-01).
                 Profiles.TAB_S11_ULTRA_5G,
+                // 0.5.70: the Galaxy Tab S10 Lite and Lite 5G (findings of 2026-12-04 and 12-10).
+                Profiles.TAB_S10_LITE, Profiles.TAB_S10_LITE_5G,
                 // 0.5.51: the au Galaxy S25 (SCG31).
                 Profiles.S_8750_JP,
                 // 0.5.57: the au S22 (SCG13), the docomo S22 (SC-51C) and S22 Ultra (SC-52C).
@@ -552,6 +554,18 @@ class ProfilesTest {
         assertEquals(listOf(Profiles.TAB_S9_FE.choices, Profiles.TAB_S9_FE.notes, Profiles.TAB_S9_FE.form),
             listOf(Profiles.TAB_S9_FE_5G.choices, Profiles.TAB_S9_FE_5G.notes, Profiles.TAB_S9_FE_5G.form))
         assertTrue(Profiles.TAB_S9_FE_5G in Profiles.TABLETS)
+        // 0.5.70: the Galaxy Tab S10 Lite (SM-X400, gts10litewifi) and Lite 5G (SM-X406B, gts10lite), s5e8835: the Tab S9 FE+'s choices and notes.
+        assertEquals(Profiles.TAB_S10_LITE_5G, Profiles.resolve("SM-X406B", "gts10lite", "s5e8835").profile)
+        assertEquals(Profiles.TAB_S10_LITE, Profiles.resolve("SM-X400", "gts10litewifi", "s5e8835").profile)
+        assertEquals(listOf("tab-s10-lite-5g", "Galaxy Tab S10 Lite 5G", FormFactor.BAR), listOf(Profiles.TAB_S10_LITE_5G.id, Profiles.TAB_S10_LITE_5G.label, Profiles.TAB_S10_LITE_5G.form))
+        assertEquals(listOf("tab-s10-lite", "Galaxy Tab S10 Lite", FormFactor.BAR), listOf(Profiles.TAB_S10_LITE.id, Profiles.TAB_S10_LITE.label, Profiles.TAB_S10_LITE.form))
+        assertNull(Profiles.resolve("SM-X406B", "gts10litewifi", "s5e8835").profile)
+        assertNull(Profiles.resolve("SM-X400", "gts10lite", "s5e8835").profile)
+        assertNull(Profiles.resolve("SM-X406B", "gts10lite", "s5e8855").profile)
+        for (p in listOf(Profiles.TAB_S10_LITE, Profiles.TAB_S10_LITE_5G)) {
+            assertEquals(listOf(Profiles.TAB_S9_FE_PLUS.choices, Profiles.TAB_S9_FE_PLUS.notes, Profiles.TAB_S9_FE_PLUS.socModel), listOf(p.choices, p.notes, p.socModel))
+            assertTrue(p in Profiles.TABLETS)
+        }
         // 0.5.48 (owner): the Tab S11 Ultra (SM-X930, gts11uwifi, MT6991; findings-37123bcf), the Tab S11's choices; and
         // One UI 9.5 next to the tablet system on every Tab.
         assertEquals(Profiles.TAB_S11_ULTRA, Profiles.resolve("SM-X930", "gts11uwifi", "MT6991").profile)
@@ -586,6 +600,10 @@ class ProfilesTest {
         assertEquals(listOf(Profiles.ID_NOTE_EXYNOS, Profiles.ID_NOTE_OLDER_VENDOR), Profiles.A55.notes.map { it.id })
         assertTrue(Profiles.A55.notes[1].detail.contains("vendor API 34 (Android 14) and kernel 6.1"))
         assertNull(Profiles.A55.choice(Images.ID_PIXEL_KOMODO))
+        // 0.5.62, findings of 2026-12-10: the Galaxy A37 5G (the same Exynos 1480 and vendor 34 / kernel 6.1 as the A55).
+        assertEquals(Profiles.A37, Profiles.resolve("SM-A376B", "a37x", "s5e8845").profile)
+        assertEquals(listOf(Profiles.A55.choices, Profiles.A55.notes, FormFactor.BAR), listOf(Profiles.A37.choices, Profiles.A37.notes, Profiles.A37.form))
+        assertNull(Profiles.resolve("SM-A376B", "a55x", "s5e8845").profile)
         assertEquals(Profiles.S25_FE, Profiles.resolve("SM-S731B", "r13s", "s5e9945").profile)
         assertNull(Profiles.resolve("SM-S731B", "a56x", "s5e8855").profile) // an A56 renamed
         assertEquals(
@@ -868,7 +886,7 @@ class ProfilesTest {
                 assertNull(p.id, p.choice(Images.ID_ONEUI95))
             }
         }
-        assertEquals(66, Profiles.BUILT_IN.count { it.choice(Images.ID_ONEUI95) != null }) // 0.5.51: + the au S25; + the Tab S10 FE+; + the Tab S11 Ultra 5G; pull request #482: + the Tab A9 and Tab A9 Wi-Fi
+        assertEquals(69, Profiles.BUILT_IN.count { it.choice(Images.ID_ONEUI95) != null }) // 0.5.70: + the Tab S10 Lite and Lite 5G; 0.5.51: + the au S25; + the Tab S10 FE+; + the Tab S11 Ultra 5G; pull request #482: + the Tab A9 and Tab A9 Wi-Fi; 0.5.68: + the A37
         assertEquals(listOf(Images.ID_OXYGEN16), Profiles.A06.choices.map { it.imageId })
     }
 }
