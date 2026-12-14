@@ -12118,6 +12118,22 @@ if grep -q '^ro.build.version.oneui=' "$ROOTFS/system/build.prop" 2>/dev/null &&
         fi
     fi
 fi
+# Unofficial (2026-12-12, Tab S8+/Ultra, One UI 9.5): the in-display (optical) fingerprint. Samsung's overlay app
+# (BiometricSetting, OpticalController) draws the light spot only once /sys/class/lcd/panel/actual_mask_brightness is
+# not 0. One UI 8's SurfaceFlinger flags the "FP Maskview" layer and the panel driver then raises that value; the S26
+# Ultra's SurfaceFlinger never does, so no spot was ever drawn and each capture ended as BAD_QUALITY. guest_start.sh
+# binds this file over the node and its helper writes it, with the backlight at its maximum (395, One UI 8's mask
+# level), while a finger is on the sensor. ONEOS_GUEST_TAB_FP_LIGHT=0 leaves it out.
+rm -f "$STAGE/data/oneos_fp_mask"
+if [ "$ONEUI95_TAB" = 1 ] && [ "${ONEOS_GUEST_TAB_FP_LIGHT:-1}" = 1 ] && [ -e /sys/class/lcd/panel/actual_mask_brightness ]; then
+    case "$(getprop ro.product.model)" in
+        SM-X80[06]*|SM-X90[06]*)
+            if printf '0  \n' > "$STAGE/data/oneos_fp_mask"; then
+                chown 1000:1000 "$STAGE/data/oneos_fp_mask"; chmod 644 "$STAGE/data/oneos_fp_mask"
+                echo "Fingerprint light: the guest lights the in-display sensor's spot itself"
+            fi ;;
+    esac
+fi
 # The S26 Ultra donor does not describe the Fold8's cover or wide inner screen.
 # Home (TouchWizHome 18.5.00.113) reads the FOLD and LANDSCAPE_FOLD flags before
 # choosing separate cover/main layouts. Keep its native mirroring preference.

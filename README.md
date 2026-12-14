@@ -43,14 +43,14 @@ Tested on the Galaxy Tab S8 Ultra 5G (both systems) and, by a user, on the base 
 
 | Works | Doesn't work / known issues |
 |---|---|
-| Wi-Fi, Bluetooth, sound, GPS, charging | In-display fingerprint (Tab S8+/Ultra): not supported (see below) |
+| Wi-Fi, Bluetooth, sound, GPS, charging | In-display fingerprint (Tab S8+/Ultra): unlocks on the Ultra, but the screen light can still flicker a little (see below) |
 | 5G mobile data and calls | Air command: no settings page (the pop-up menu works) |
 | S Pen and hover, keyboard cover, S Pen Bluetooth (Air actions) | |
 | Split screen with 3 apps | |
 | Cameras, front and back (the tablet's own Samsung Camera) | |
 | 60 Hz and 120 Hz (Motion smoothness) | |
 | Brightness, auto-brightness, AOD, lock screen, power key | |
-| Rotation, multitasking, pop-up windows | |
+| Rotation (upside down too), multitasking, pop-up windows | |
 | DeX on the tablet's own screen, wireless DeX | |
 | Play Store, downloads, Google sign-in | |
 
@@ -60,22 +60,23 @@ cutout, unlike the Galaxy S26 Ultra this system was built for:
 | Reported | Status |
 |---|---|
 | Starts, side-key fingerprint, S Pen | Works |
-| Screen goes black at the lowest brightness | Changed after tab-s8.4, awaiting the tester: an LCD brightness floor |
-| Apps, keyboard and DeX taskbar leave room for a camera hole | Changed after tab-s8.4, awaiting the tester: no cutout when One UI 8 has none |
-| Always On Display missing or off centre | Changed after tab-s8.4, awaiting the tester: AOD is off, it is for OLED tablets only (Tab S8+ and Ultra) |
-| Speaker tuning of the S26 Ultra rejected by the tablet | Changed after tab-s8.4: One UI 8's own speaker tuning (all Tab S8 models); sounds normal on the Tab S8 Ultra |
-| Wallpaper settings page closes itself | Changed after tab-s8.4, works on the Tab S8 Ultra (all Tab S8 models): the subject cut-out crashed without a model only the S26 Ultra has, and is skipped |
+| Screen goes black at the lowest brightness | Changed in tab-s8.5, awaiting the tester: an LCD brightness floor |
+| Apps, keyboard and DeX taskbar leave room for a camera hole | Changed in tab-s8.5, awaiting the tester: no cutout when One UI 8 has none |
+| Always On Display missing or off centre | Changed in tab-s8.5, awaiting the tester: AOD is off, it is for OLED tablets only (Tab S8+ and Ultra) |
+| Speaker tuning of the S26 Ultra rejected by the tablet | Changed in tab-s8.5: One UI 8's own speaker tuning (all Tab S8 models); sounds normal on the Tab S8 Ultra |
+| Wallpaper settings page closes itself | Changed in tab-s8.5, works on the Tab S8 Ultra (all Tab S8 models): the subject cut-out crashed without a model only the S26 Ultra has, and is skipped |
 | Small dock icons, higher battery use | Open |
 
-**Why the fingerprint doesn't work in One UI 9.5:** the Tab S8+ and Ultra have an optical in-display sensor.
-It needs the screen to light the spot under your finger at high brightness during each scan. On this
-tablet's panel, only the display driver can do that, when SurfaceFlinger flags the frame: One UI 8's
-SurfaceFlinger recognises the fingerprint mask window ("FP Maskview") and adds that flag. One UI 9.5 is
-the Galaxy S26 Ultra's build, whose sensor is ultrasonic and needs no light, so its SurfaceFlinger has
-no such code. The spot stays dark, every scan is too dark, and enrollment fails. Upstream's fix for
-optical phones (lighting the panel's `local_hbm` directly, Galaxy A36) doesn't apply: this panel has
-no `local_hbm`. This fork does register the sensor as optical, so everything up to the panel works. Use
-a PIN, pattern or password in One UI 9.5; the fingerprint works as usual in One UI 8.
+**The in-display fingerprint in One UI 9.5 (Tab S8+ and Ultra):** these tablets have an optical sensor that
+needs the screen to light the spot under your finger. On One UI 8, SurfaceFlinger flags the fingerprint
+mask window ("FP Maskview") and the display driver raises the brightness in the same frame. One UI 9.5 is
+the Galaxy S26 Ultra's build, whose sensor is ultrasonic, so its SurfaceFlinger doesn't do that, and
+Samsung's fingerprint app never drew the spot. OneOS now does this from outside: a helper
+(`oneos_fp_light.sh`, written by `guest_start.sh`) follows the finger, tells the app to draw the spot, and
+raises the panel to its maximum while the app dims everything else. The two can't be locked to the same
+frame, so the helper fades between them in small steps. You may still see a slight change of brightness on
+the lock screen or in AOD. Works on the Tab S8 Ultra 5G; not tested on the other Ultra and Tab S8+ models.
+`ONEOS_GUEST_TAB_FP_LIGHT=0` turns it off.
 
 The base Tab S8 (SM-X700/X706) has its sensor in the power button instead, which needs no light, so its
 fingerprint works in One UI 9.5: a tester enrolled one on a Tab S8 5G (SM-X706B).
@@ -120,7 +121,8 @@ model that isn't listed yet, the cameras in One UI 9.5 likely won't work.
   offered the tablet's real firmware.
 - **One UI 9.5 on a tablet:** three apps in split screen (CoreRune's tablet flags in the patched
   framework), Screen resolution and Privacy display removed from Settings, the tablet's own hardware
-  keys and fingerprint brightness tables, the in-display fingerprint sensor registered as optical, and
+  keys and fingerprint brightness tables, the in-display fingerprint sensor registered as optical and lit
+  by OneOS, upside-down rotation, and
   the tablet's own Air command with its Bluetooth permissions (the S Pen connects).
 - **One UI 9.5 sound:** One UI 8's SoundBooster libraries are used, because the S26 Ultra's reject this
   tablet's speaker tuning file, and OneOS no longer adds a second Dolby chain.

@@ -255,6 +255,173 @@ if [ -f /data/oneos_fp_position ] && [ -e /sys/class/fingerprint/fingerprint/pos
         echo "[Pivoted Root] !!! Fingerprint position: bind over $FPOS_NODE failed; the guest's SystemUI may crash at start"
     fi
 fi
+# The in-display fingerprint's light on a Galaxy Tab (guest_prepare.sh, oneos_fp_mask). Two files are bound over nodes
+# Samsung's overlay app watches (FileObserver, MODIFY); both are written in place and never truncated:
+# - actual_mask_brightness: "395" draws the spot and starts the capture, "0" ends it (the app reads its first character).
+# - panel0-backlight/brightness: the app dims everything but the spot for the brightness it reads there. It reads the
+#   maximum (no dimming) until a finger is down, then the real brightness, so only the spot looks bright while the
+#   panel is at its maximum (12-12, owner: "it lights up the entire screen"). Only guest processes see this file: the
+#   composer runs in One UI's namespace, and the scripts here use the real node through /data/oneos_bl.
+# Touch: system_server's "handleFodEvent: info = 15" (down) / 16 (up). In AOD the app's mask comes after the finger, so
+# the light waits for both. The panel goes back after a good capture (vendor 10005) or at the lift, 8 s at most.
+rm -f /data/oneos_fp_bl
+if [ -f /data/oneos_fp_mask ] && [ -e /sys/class/lcd/panel/actual_mask_brightness ]; then
+    FPM_NODE=$($BB readlink -f /sys/class/lcd/panel/actual_mask_brightness 2>/dev/null)
+    [ -n "$FPM_NODE" ] || FPM_NODE=/sys/class/lcd/panel/actual_mask_brightness
+    chcon u:object_r:sysfs_lcd_writable:s0 /data/oneos_fp_mask 2>/dev/null || chcon u:object_r:system_file:s0 /data/oneos_fp_mask 2>/dev/null
+    FPB_DIR=$($BB readlink -f /sys/class/backlight/panel0-backlight 2>/dev/null)
+    FPB_MAX=$(cat /sys/class/backlight/panel0-backlight/max_brightness 2>/dev/null)
+    case "$FPB_MAX" in ''|*[!0-9]*|0) FPB_DIR="" ;; esac
+    if [ -n "$FPB_DIR" ] && mkdir -p /data/oneos_bl && $BB mount --bind "$FPB_DIR" /data/oneos_bl; then
+        if printf '%-4s\n' "$FPB_MAX" > /data/oneos_fp_bl && chown 1000:1000 /data/oneos_fp_bl && chmod 664 /data/oneos_fp_bl &&
+           { chcon u:object_r:vendor_sysfs_graphics:s0 /data/oneos_fp_bl 2>/dev/null || chcon u:object_r:system_file:s0 /data/oneos_fp_bl 2>/dev/null || true; } &&
+           $BB mount --bind /data/oneos_fp_bl "$FPB_DIR/brightness"; then
+            echo "[Pivoted Root] Fingerprint light: the app's view of the brightness bound over $FPB_DIR/brightness"
+        else
+            rm -f /data/oneos_fp_bl
+            echo "[Pivoted Root] !!! Fingerprint light: no brightness view for the app; the whole screen lights up with the spot"
+        fi
+    fi
+    if $BB mount --bind /data/oneos_fp_mask "$FPM_NODE"; then
+        cat > /data/oneos_fp_light.sh <<'FPLEOF'
+F=${FPL_FILE:-/data/oneos_fp_mask}; V=${FPL_VIEW:-/data/oneos_fp_bl}; B=${FPL_BL:-/data/oneos_bl}
+[ -e $B/brightness ] || B=/sys/class/backlight/panel0-backlight
+MAX=$(cat $B/max_brightness 2>/dev/null); case "$MAX" in ''|*[!0-9]*|0) echo "no backlight maximum"; exit 0 ;; esac
+mask=1; finger=0; lit=0; old=""; aod=0; seen=0; last=""; hold=0
+BB=${FPL_BB:-}
+# How long the dimming needs to reach the screen, in ms: lock screen on / off, AOD on / off. Too short: a bright flash,
+# too long: a dark one. Read between touches, so "adb shell setprop debug.oneos.fpl_on 40" counts from the next touch on.
+W_ON=60; W_OFF=40; W_AON=60; W_AOFF=40
+# Lock screen: a fade in four steps instead of one jump (12-14, owner: 30 ms flashed white, 60 ms blinked black). The
+# dimming reaches the screen 45-60 ms after it is asked for, with a frame of chance in it, so one jump always misses by
+# a frame. T = ms slept per step (a 60 Hz frame less the start of usleep), L_ON / L_OFF = steps the panel follows behind.
+T=12; L_ON=3; L_OFF=2
+ms() { case "$2" in ''|*[!0-9]*|????*) ;; *) eval "$1=$2" ;; esac; }
+waits() {
+    ms W_ON "$(getprop debug.oneos.fpl_on)"; ms W_OFF "$(getprop debug.oneos.fpl_off)"
+    ms W_AON "$(getprop debug.oneos.fpl_aod_on)"; ms W_AOFF "$(getprop debug.oneos.fpl_aod_off)"
+    ms T "$(getprop debug.oneos.fpl_tick)"; ms L_ON "$(getprop debug.oneos.fpl_lag_on)"; ms L_OFF "$(getprop debug.oneos.fpl_lag_off)"
+}
+# Geometric middle of two brightness values, without a process.
+mid() { n=$(($2 * $3)); x=$2; [ $3 -gt $x ] && x=$3; while y=$(((x + n / x) / 2)); [ $y -lt $x ]; do x=$y; done; eval "$1=$x"; }
+# The panel and the dimming in opposite directions. Panel times view stays the same at every step, so the picture keeps
+# its brightness. $1 = steps of lag, then four views, then four panel values. Stops when the system sets a brightness.
+fade() {
+    lag=$1; shift; i=1; cur=""; IFS= read -r cur < $B/brightness 2>/dev/null
+    while [ $i -le $((4 + lag)) ]; do
+        [ $i -le 4 ] && eval "view \${$i}"
+        k=$((i - lag))
+        if [ $k -ge 1 ]; then
+            now=""; IFS= read -r now < $B/brightness 2>/dev/null
+            [ "$now" = "$cur" ] || { view $4; return 0; }
+            eval "cur=\${$((k + 4))}"; echo $cur > $B/brightness 2>/dev/null
+        fi
+        i=$((i + 1))
+        [ $i -le $((4 + lag)) ] && $BB usleep ${T}000 2>/dev/null
+    done
+}
+fades() { [ -f $V ] && [ $aod = 0 ] && [ "$old" -ge 4 ] && [ "$old" -lt $MAX ]; }
+waits
+renice -n -15 -p $$ >/dev/null 2>&1
+view() { [ -f $V ] && printf '%-4s\n' "$1" 1<>$V; }
+pause() { [ -f $V ] && $BB usleep ${1}000 2>/dev/null; }
+# AOD: the app draws its mask about 35 ms after the touch and picks the dimming from the brightness it reads then. With
+# the maximum there it took a bright AOD (66 % instead of 93 %) and the clock lit up (12-14, owner). So the real value
+# goes in at the touch, before the mask.
+early() {
+    [ $aod = 1 ] && [ $lit = 0 ] || return 0
+    now=""; IFS= read -r now < $B/brightness 2>/dev/null
+    case "$now" in ''|*[!0-9]*) return 0 ;; esac
+    view $now; seen=1
+}
+# The sensor takes its picture about 170 ms after the touch, so nothing here may start a process before the spot is asked
+# for (12-12: at 145 ms every capture was BAD_QUALITY). The app's dimming and the spot first, then the panel: the
+# dimming needs a frame or two to reach the screen. Once per touch, kept through the app's retries.
+light() {
+    [ $finger = 1 ] && [ $mask = 1 ] || return 0
+    # Touched again within the hold (below): the panel is still up, only the spot comes back.
+    if [ $lit = 1 ]; then [ $hold = 0 ] || { hold=0; printf '%-3s\n' $MAX 1<>$F; }; return 0; fi
+    old=""; IFS= read -r old < $B/brightness 2>/dev/null
+    case "$old" in ''|*[!0-9]*) return 0 ;; esac
+    # A finger kept down while the screen turns on: the node is still 0. The last lock screen value, not a black screen.
+    if [ $aod = 0 ]; then
+        if [ "$old" = 0 ] && [ -n "$last" ]; then old=$last; elif [ "$old" != 0 ]; then last=$old; fi
+    fi
+    lit=1
+    if fades; then
+        printf '%-3s\n' $MAX 1<>$F
+        mid b $old $MAX; mid a $b $MAX; mid c $old $b
+        fade $L_ON $a $b $c $old $c $b $a $MAX
+    else
+        view $old
+        printf '%-3s\n' $MAX 1<>$F
+        if [ $aod = 1 ]; then pause $W_AON; else pause $W_ON; fi
+        echo $MAX > $B/brightness 2>/dev/null
+    fi
+    echo "$(date +%T) light on ($old -> $MAX, aod=$aod)"
+}
+# The panel back, only if nobody set another brightness meanwhile. $1 = gone: the app's mask went by itself.
+dark() {
+    if [ $lit = 0 ]; then
+        [ $seen = 0 ] || { seen=0; view $MAX; }
+        return 0
+    fi
+    lit=0; seen=0; hold=0
+    # AOD: the panel first, the dimming after it. A short dark moment is invisible there, a lit clock is not.
+    # The screen came on during the touch: not back to AOD's 0.
+    [ $aod = 0 ] && [ "$old" = 0 ] && [ -n "$last" ] && old=$last
+    now=""; IFS= read -r now < $B/brightness 2>/dev/null
+    if [ "$1" != gone ] && [ "$now" = "$MAX" ] && fades; then
+        mid b $old $MAX; mid a $b $MAX; mid c $old $b
+        fade $L_OFF $c $b $a $MAX $a $b $c $old
+        echo "$(date +%T) light off ($old)"
+        return 0
+    fi
+    [ "$1" = gone ] || [ $aod = 1 ] || { view $MAX; pause $W_OFF; }
+    now=""; IFS= read -r now < $B/brightness 2>/dev/null
+    [ "$now" = "$MAX" ] && echo $old > $B/brightness 2>/dev/null
+    if [ $aod = 1 ]; then [ "$1" = gone ] || pause $W_AOFF; view $MAX
+    elif [ "$1" = gone ]; then view $MAX; fi
+    echo "$(date +%T) light off ($old)"
+}
+# The finger is gone: the spot at once, the panel a second later. Each tap used to fade in and out, and quick taps made
+# the screen pulse (12-14, owner). Not in AOD: the app takes its mask away right after the lift there.
+lift() {
+    finger=0
+    if [ $lit = 1 ] && [ $aod = 0 ] && [ $mask = 1 ]; then hold=1; else dark; fi
+    spot_off; waits
+}
+spot_off() { printf '%-3s\n' 0 1<>$F; }
+while :; do
+    logcat -v brief -T 1 -s FingerprintServiceInternal:D FingerprintService:I BSS_UdfpsMaskWindow:I BSS_DisplayStateManager:I 2>/dev/null | {
+        while :; do
+            if [ $hold = 1 ]; then IFS= read -r -t 1 l || { dark; continue; }
+            elif [ $lit = 1 ]; then IFS= read -r -t 8 l || { finger=0; dark; spot_off; continue; }
+            else IFS= read -r l || break; fi
+            case "$l" in
+                *"handleFodEvent: info = 15,"*) finger=1; early; light ;;
+                *"handleFodEvent: info = 16,"*) lift ;;
+                # The screen fully off counts as AOD: the app dims the same way there.
+                *"handleDisplayStateChanged: "*"-> DOZE"*|*"handleDisplayStateChanged: "*"-> OFF"*) [ $hold = 0 ] || dark gone; aod=1 ;;
+                *"handleDisplayStateChanged: "*"-> ON"*|*"handleDisplayStateChanged: "*"-> GOING_TO_ON"*) aod=0 ;;
+                *"setVisibility: [0]"*) mask=1; light ;;
+                *"setVisibility: [4]"*) mask=0; dark gone; spot_off ;;
+                # Unlocked: the panel back before the app takes the mask away. A scan that did not match keeps the light.
+                *"handleAuthenticated: true"*) dark ;;
+            esac
+        done
+        dark; spot_off
+    }
+    [ -n "$FPL_ONCE" ] && break
+    sleep 2
+done
+FPLEOF
+        FPL_BB="$BB" $BB sh /data/oneos_fp_light.sh </dev/null > /data/oneos_fp_light.log 2>&1 &
+        echo "[Pivoted Root] Fingerprint light: helper started, /data/oneos_fp_mask bound over $FPM_NODE"
+    else
+        echo "[Pivoted Root] !!! Fingerprint light: bind over $FPM_NODE failed; the in-display sensor stays dark"
+    fi
+fi
 if [ -d /data/oneos_cameradata ] && [ -d /system/cameradata ]; then
     chcon -R u:object_r:system_file:s0 /data/oneos_cameradata 2>/dev/null
     $BB mount --bind /data/oneos_cameradata /system/cameradata && \
@@ -856,6 +1023,8 @@ sleep 1
 # panel's LED, /sys/class/leds/lcd-backlight (0..max_brightness, 255 there).
 BL=/sys/class/backlight/panel0-backlight; BL2=/sys/class/backlight/panel1-backlight
 [ -d "$BL" ] || { BL=/sys/class/backlight/panel; BL2=/sys/class/backlight/panel1; }
+# The real node, where the fingerprint light bound its own file over brightness (above).
+[ -f /data/oneos_fp_bl ] && [ -e /data/oneos_bl/brightness ] && BL=/data/oneos_bl
 LEDBL=0
 [ -d "$BL" ] || [ ! -w /sys/class/leds/lcd-backlight/brightness ] || { BL=/sys/class/leds/lcd-backlight; BL2=/nonexistent; LEDBL=1; }
 # 928: about 135 nits on a Fold's inner panel (max/4 was ~660 nits); 40% of a smaller range.
@@ -3640,7 +3809,7 @@ if [ "$DT2W" = 1 ] && command -v getevent >/dev/null 2>&1 && { [ -w /sys/class/s
             if [ $(( 0x$w & 0x8000 )) = 0 ]; then log "$t ($ev): no KEY_WAKEUP among its keys"; continue; fi
             case $t in
                 tsp2) C=/sys/class/drm/card0-DSI-2/dpms; B=/sys/class/backlight/panel1-backlight; [ -e $B/brightness ] || B=/sys/class/backlight/panel1 ;;
-                *) C=/sys/class/drm/card0-DSI-1/dpms; B=/sys/class/backlight/panel0-backlight; [ -e $B/brightness ] || B=/sys/class/backlight/panel ;;
+                *) C=/sys/class/drm/card0-DSI-1/dpms; B=/sys/class/backlight/panel0-backlight; [ -f /data/oneos_fp_bl ] && [ -e /data/oneos_bl/brightness ] && B=/data/oneos_bl; [ -e $B/brightness ] || B=/sys/class/backlight/panel ;;
             esac
             [ -r $B/brightness ] || { log "$t ($ev): no backlight to follow ($B)"; continue; }
             eval "EV_$t=$ev C_$t=$C B_$t=$B/brightness ON_$t=1 L_$t=1 GP_$t= EON_$t=$eon POWER_$t=$power WR_$t=0"
