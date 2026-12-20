@@ -426,6 +426,17 @@ GUEST_MM=$(awk -v d="$GUEST_DEV" 'BEGIN {
     minor = (d % 256) + (int(d / 4096 / 256) % 4096) * 256;
     printf "%d:%d", major, minor;
 }')
+# Samsung's framework freezes background apps in a cgroup v1 freezer (/dev/freezer/frozen, abnormal, olaf) besides
+# Android's cgroup v2 one. A task frozen there does not die on SIGKILL until it is let go: Gallery, Photos, WhatsApp and
+# Instagram outlived every kill, kept the stage mounted, and the return rebooted (Tab S8 Ultra, One UI 9.5 beta 3,
+# 2026-12-20, four times; kernel stack: __refrigerator). Moving the process to the freezer's root group thaws it and
+# nothing else: One UI's own frozen apps and the groups' state stay as they are.
+V1_FREEZER=$(awk '$3 == "cgroup" && $4 ~ /(^|,)freezer(,|$)/ { print $2; exit }' /proc/mounts 2>/dev/null)
+unfreeze() { # <pid>
+    [ -n "$V1_FREEZER" ] && [ -f "$V1_FREEZER/cgroup.procs" ] || return 0
+    echo "$1" 2>/dev/null > "$V1_FREEZER/cgroup.procs"
+    return 0
+}
 if [ -n "$GUEST_NS" ] && [ "$GUEST_NS" != "$HOST_NS" ]; then
     # Repeated: a guest zygote or init-like parent can fork while the first
     # pass runs, and nothing of the guest may outlive the return.
@@ -467,6 +478,7 @@ if [ -n "$GUEST_NS" ] && [ "$GUEST_NS" != "$HOST_NS" ]; then
             killed="$killed $pid:$(cat "$p/comm" 2>/dev/null)"
             # Speed: do not set a boot-status property for every killed process;
             # with ~100 guest processes that was most of the 34 s phase 1.
+            unfreeze "$pid"
             kill -9 "$pid" 2>/dev/null
         done
         if [ $pass = 1 ]; then echo "Killed guest processes $(date +%T):${killed:- none}"
@@ -719,9 +731,14 @@ for c in /data/adb/ksu/bin/busybox /data/adb/ap/bin/busybox /data/adb/magisk/bus
 done
 n=0
 while [ $n -lt 10 ] && grep -q " $STAGE_ROOT/" /proc/mounts; do
-    awk -v r="$STAGE_ROOT" 'index($2, r "/") == 1 {print $2}' /proc/mounts | sort -r | while read -r m; do
-        umnt -l "$m" || true
-    done
+    if [ $n -lt 2 ] && [ -n "$BB" ] && echo / | "$BB" xargs -n 1 true 2>/dev/null; then
+        # Batches of 64 on the first two passes (much faster than one process per mount); the later passes go one by one.
+        awk -v r="$STAGE_ROOT" 'index($2, r "/") == 1 {print $2}' /proc/mounts | sort -r | "$BB" xargs -n 64 "$BB" umount -l 2>/dev/null || true
+    else
+        awk -v r="$STAGE_ROOT" 'index($2, r "/") == 1 {print $2}' /proc/mounts | sort -r | while read -r m; do
+            umnt -l "$m" || true
+        done
+    fi
     n=$((n + 1))
 done
 echo "Mounts left under $STAGE_ROOT: $(grep -c " $STAGE_ROOT/" /proc/mounts)"
@@ -1040,6 +1057,7 @@ kill_ns() { # <mnt ns>: kills every process in it, waits up to 3 s; prints what 
         [ "$(readlink "$q/ns/mnt" 2>/dev/null)" = "$1" ] || continue
         cg=$("$BB" awk -F: '$1 == "0" { print $3; exit }' "$q/cgroup" 2>/dev/null)
         case "$cg" in /*) [ -f "/sys/fs/cgroup$cg/cgroup.freeze" ] && echo 0 > "/sys/fs/cgroup$cg/cgroup.freeze" 2>/dev/null ;; esac
+        unfreeze "${q##*/}"
         kl="$kl ${q##*/}:$(cat "$q/comm" 2>/dev/null)"
         kill -9 "${q##*/}" 2>/dev/null
     done
@@ -1052,6 +1070,35 @@ kill_ns() { # <mnt ns>: kills every process in it, waits up to 3 s; prints what 
     done
     echo "${kl# }"
 }
+# Guest processes that outlived the kill loop: what each one waits in is logged (that showed the v1 freezer, see
+# unfreeze above), then they are let go and killed again for up to 5 s before the stage is looked at.
+guest_left() { # prints the pids whose root is the guest's
+    [ -n "${GUEST_MM:-}" ] || return 0
+    for q in /proc/[0-9]*; do
+        rd=""; rp=""
+        read -r _ _ rd _ rp _ 2>/dev/null < "$q/mountinfo" || continue
+        [ "$rp" = / ] && [ "$rd" = "$GUEST_MM" ] && echo "${q##*/}"
+    done
+}
+proc_says() { # <pid>: name, state, cgroup freeze and what it waits in
+    q=/proc/$1
+    cg=$("$BB" awk -F: '$1 == "0" { print $3; exit }' "$q/cgroup" 2>/dev/null)
+    echo "$1 $(cat "$q/comm" 2>/dev/null) state $("$BB" awk '/^State:/ { print $2 }' "$q/status" 2>/dev/null) freezer $("$BB" awk -F: '$2 ~ /(^|,)freezer(,|$)/ { print $3; exit }' "$q/cgroup" 2>/dev/null) frozen $(cat "/sys/fs/cgroup$cg/cgroup.freeze" 2>/dev/null) threads: $(for k in "$q"/task/[0-9]*; do
+        echo "$("$BB" awk '/^State:/ { print $2 }' "$k/status" 2>/dev/null):$("$BB" awk 'NR <= 4 { sub(/^\[<[^>]*>\] /, ""); printf "%s%s", (NR > 1 ? "<" : ""), $1 }' "$k/stack" 2>/dev/null)"
+    done | "$BB" sort | "$BB" uniq -c | "$BB" sort -rn | "$BB" head -n 4 | "$BB" tr '\n' ' ')"
+}
+gl=$(guest_left)
+if [ -n "$gl" ]; then
+    for q in $gl; do say "guest process left after the kill loop: $(proc_says "$q")"; done
+    w=0
+    while [ $w -lt 25 ]; do
+        gl=$(guest_left)
+        [ -n "$gl" ] || break
+        for q in $gl; do unfreeze "$q"; kill -9 "$q" 2>/dev/null; done
+        sleep 0.2; w=$((w + 1))
+    done
+    say "killed again; guest processes still there: $(echo ${gl:-none})"
+fi
 seen=" "
 for p in /proc/[0-9]*; do
     n=$(readlink "$p/ns/mnt" 2>/dev/null) || continue
@@ -1061,7 +1108,10 @@ for p in /proc/[0-9]*; do
     # And binds from the stage onto One UI's paths, by source like the check below (11-19 report e3a52c49,
     # S25 on ColorOS: "stage still mounted: .../samcam_build/libsimba.heifdec.media.samsung.so on
     # /system/lib64/..." in one process's namespace, a reboot instead of the in-place return).
-    mps=$("$BB" awk -v s="$S/" -v r="/local/tmp/oneos/" 'index($5, s) == 1 || index($4, r) == 1 {print $5}' "$p/mountinfo" 2>/dev/null | "$BB" sort -r -u)
+    # /data last (Tab S8 Ultra, 2026-12-20): nsenter runs busybox from /data/adb inside that namespace. With /data
+    # gone before /apex, 4 of 68 stayed in four guest apps that did not die, and the check below rebooted.
+    mps=$("$BB" awk -v s="$S/" -v r="/local/tmp/oneos/" 'index($5, s) == 1 || index($4, r) == 1 {print $5}' "$p/mountinfo" 2>/dev/null | "$BB" sort -r -u |
+        "$BB" awk '$0 == "/data" || index($0, "/data/") == 1 { d = d $0 "\n"; next } { print } END { printf "%s", d }')
     [ -n "$mps" ] || continue
     u=0; t=0; pv=0
     for mp in $mps; do
@@ -1099,8 +1149,23 @@ done
 # Nothing of the stage may stay mounted in any process's table (a namespace
 # made mid-session keeps its own copy): by mount point or by source (a bind
 # from the stage shows its path below /data in field 4).
-left=$("$BB" grep -H -F "/local/tmp/oneos/" /proc/[0-9]*/mountinfo 2>/dev/null |
-    "$BB" awk -v s="$S/" -v r="/local/tmp/oneos/" 'index($5, s) == 1 || index($4, r) == 1 {print $1 " " $4 " " $5}' | "$BB" head -n 3)
+stage_left() {
+    "$BB" grep -H -F "/local/tmp/oneos/" /proc/[0-9]*/mountinfo 2>/dev/null |
+        "$BB" awk -v s="$S/" -v r="/local/tmp/oneos/" 'index($5, s) == 1 || index($4, r) == 1 {print $1 " " $4 " " $5}'
+}
+left=$(stage_left)
+# A process of the session that still holds the stage although every unmount above succeeded (a mount bound twice, or
+# under another one: 69 of 69 off, three left, Tab S8 Ultra 2026-12-20): killed like the ones above, then looked again.
+if [ -n "$left" ] && [ -n "$B_NS" ]; then
+    for q in $(echo "$left" | "$BB" sed -n 's#^/proc/\([0-9]*\)/.*#\1#p' | "$BB" sort -u); do
+        n=$(readlink "/proc/$q/ns/mnt" 2>/dev/null) || continue
+        [ -n "$n" ] && [ "$n" != "$I_NS" ] && [ "$n" != "$B_NS" ] && [ "$n" != "$SELF_NS" ] || continue
+        say "still holds the stage: $(proc_says "$q")"
+        say "  killed the session's processes in it: $(kill_ns "$n")"
+    done
+    left=$(stage_left)
+fi
+left=$(echo "$left" | "$BB" head -n 3)
 [ -z "$left" ] || failsafe "stage still mounted: $left"
 # Nor anything on One UI's own partitions that the session added (mount
 # points recorded by guest_prepare.sh before its setup, host_part_mounts). An
@@ -1250,6 +1315,21 @@ LHBM=/sys/class/lcd/panel/local_hbm
 if [ -f "$LHBM" ] && [ ! -L "$LHBM" ]; then
     v=$(cat "$LHBM" 2>/dev/null)
     case "$v" in 1|2) echo 0 > "$LHBM" 2>/dev/null && echo "Return: local HBM was $v (fingerprint spot left on by the guest): off" ;; esac
+    # 0.5.73: owner and mode as One UI had them (oneos_switch.sh gave the node to the system user for the guest).
+    if [ -s "$S/host_lhbm_owner" ]; then
+        read -r lo lm < "$S/host_lhbm_owner"
+        chown "$lo" "$LHBM" 2>/dev/null && chmod "$lm" "$LHBM" 2>/dev/null &&
+            echo "Return: local HBM owner/mode back to $lo $lm" && rm -f "$S/host_lhbm_owner"
+    fi
+fi
+GREEN=/sys/class/lcd/panel/fp_green_circle
+if [ -f "$GREEN" ] && [ ! -L "$GREEN" ]; then
+    [ "$(cat "$GREEN" 2>/dev/null)" = 1 ] && echo 0 > "$GREEN" 2>/dev/null && echo "Return: the panel's fingerprint light circle was on: off"
+    if [ -s "$S/host_green_owner" ]; then
+        read -r go gm < "$S/host_green_owner"
+        chown "$go" "$GREEN" 2>/dev/null && chmod "$gm" "$GREEN" 2>/dev/null &&
+            echo "Return: light circle owner/mode back to $go $gm" && rm -f "$S/host_green_owner"
+    fi
 fi
 # 0.5.57: the battery driver's screen state back to on (guest_start writes the guest's screen off/on there for the
 # charging limits). One UI comes back with its screen on and writes it again only at its next change.
@@ -1291,10 +1371,10 @@ if ip rule show 2>/dev/null | "$BB" grep -q '^14999:.*lookup 4242'; then
     ip route flush table 4242 2>/dev/null
 fi
 "$BB" grep -q '^14999:' "$BASE/iprule" || ! ip rule show 2>/dev/null | "$BB" grep -q '^14999:' || say "!!! ip rule 14999 still there"
-# net_fix.sh's copies of netd's explicit-network rules (0.4.61), unless One UI had 14998 itself.
+# net_fix.sh's copies of netd's explicit-network and VPN rules, unless One UI had 14998 itself.
 if ! "$BB" grep -q '^14998:' "$BASE/iprule"; then
     n=0
-    while [ $n -lt 32 ] && ip rule del priority 14998 2>/dev/null; do n=$((n + 1)); done
+    while [ $n -lt 256 ] && ip rule del priority 14998 2>/dev/null; do n=$((n + 1)); done
 fi
 # guest_prepare.sh re-made /dev/block/loop50-150 and /dev/loop50-150 with mknod:
 # their SELinux label is gone (One UI's apexd and vold need loop_device).
@@ -1492,9 +1572,14 @@ while [ $t -lt 60 ]; do
     # Two pids: a child system_server forked and has not exec'd yet; ask again.
     ss=$(pidof system_server); case "$ss" in *" "*) ss="" ;; esac
     [ -n "$ss" ] && break
+    # A zygote still "stopping" at the start above ignored ctl.start and then stayed stopped (E55 1f8f34ac 12-13: the
+    # failsafe rebooted the phone 60 s later): started again once init has it stopped.
+    case "$(getprop init.svc.zygote)" in
+        stopped|"") setprop ctl.start zygote; say "One UI's zygote was stopped after $t s: started again" ;;
+    esac
     sleep 1; t=$((t + 1))
 done
-[ -n "$ss" ] || failsafe "One UI's system_server did not start in 60 s"
+[ -n "$ss" ] || failsafe "One UI's system_server did not start in 60 s (zygote: $(getprop init.svc.zygote))"
 say "One UI's system_server $ss"
 t=0; up=0
 while :; do

@@ -240,7 +240,7 @@ if [ "$APP" = 1 ]; then
     # GTA9/gta9wifi: OneOSBootStatus (boot splash) crashes at ART startup on this Samsung kernel.
     # The guest runs fine but the black-screen timer fires at 150 s. Force both limits to 600 s
     # so the user gets the full session window to reach the home screen past the black splash.
-    case "${ONEOS_PROFILE:-}" in gta9|gta9wifi)
+    case "${ONEOS_PROFILE:-}" in gta9|gta9wifi|gta11wifi)
         RBLACK=600; RMAX=600
         export ONEOS_RETURN_BLACK=600 ONEOS_RETURN_MAX=600
         echo "oneos_switch: GTA9 splash workaround: ONEOS_RETURN_BLACK=600 ONEOS_RETURN_MAX=600"
@@ -1884,6 +1884,41 @@ if [ -w "$LHBM" ]; then
     v=$(cat "$LHBM" 2>/dev/null)
     case "$v" in 0|'') ;; *) echo 0 > "$LHBM" 2>/dev/null; echo "Panel local HBM was $v at the switch (One UI's fingerprint wait): now $(cat "$LHBM" 2>/dev/null)" ;; esac
 fi
+# 0.5.73: the guest's system_server (OneOSSehTouch, uid 1000) lights the spot. One UI 9 makes the node system:system 660
+# (A36); on the S23 FE (One UI 8) it is not the system user's, every write failed (EACCES), the spot never lit and the
+# optical sensor never read a finger (R3037). Given to system for the session; return_to_oneui.sh puts it back.
+# 0.5.75: only where the panel has local HBM (SEC_FLOATING_FEATURE_LCD_CONFIG_LOCAL_HBM 1, as guest_prepare.sh decides).
+# The S23 FE's panel has the node but no local HBM: with the node the system user's, OneOSSehTouch's write of 2 was
+# accepted, it took the spot as lit and skipped the white circle (S23 FE 0.5.74 R3281 and 0.5.73 R3166: no circle in
+# either session, every enrolment touch in the dark). Left as One UI has it there, the write fails and the white circle
+# and full brightness take over, as on the A34. ONEOS_LHBM_HANDOVER=1 gives it over anyway.
+rm -f "$STAGE/host_lhbm_owner"
+LHBM_PANEL=0
+grep -q '<SEC_FLOATING_FEATURE_LCD_CONFIG_LOCAL_HBM>1</SEC_FLOATING_FEATURE_LCD_CONFIG_LOCAL_HBM>' /system/etc/floating_feature.xml 2>/dev/null && LHBM_PANEL=1
+[ "${ONEOS_LHBM_HANDOVER:-0}" = 1 ] && LHBM_PANEL=1
+[ "$LHBM_PANEL" = 0 ] && [ -f "$LHBM" ] && echo "Panel local HBM: node present but the panel has no local HBM, left to One UI's owner (the white circle lights the sensor)"
+if [ "$LHBM_PANEL" = 1 ] && [ -f "$LHBM" ] && [ ! -L "$LHBM" ]; then
+    o=$($BB stat -L -c '%u:%g %a' "$LHBM" 2>/dev/null)
+    case "$o" in
+        1000:*|'') ;;
+        *) echo "$o" > "$STAGE/host_lhbm_owner"
+           chown 1000:1000 "$LHBM" 2>/dev/null && chmod u+rw "$LHBM" 2>/dev/null
+           echo "Panel local HBM: owner/mode $o, the system user's for the session (now $($BB stat -L -c '%u:%g %a' "$LHBM" 2>/dev/null))" ;;
+    esac
+fi
+# 0.5.73: the panel's fingerprint light circle (Samsung self-mask panels without local HBM, S23 FE): the guest's
+# OneOSSehTouch draws it at each touch (guest_prepare.sh oneos_fp_green), so the same hand-over as local HBM.
+GREEN=/sys/class/lcd/panel/fp_green_circle
+rm -f "$STAGE/host_green_owner"
+if [ -f "$STAGE/data/system/oneos_fp_green" ] && [ -f "$GREEN" ] && [ ! -L "$GREEN" ]; then
+    o=$($BB stat -L -c '%u:%g %a' "$GREEN" 2>/dev/null)
+    case "$o" in
+        1000:*|'') ;;
+        *) echo "$o" > "$STAGE/host_green_owner"
+           chown 1000:1000 "$GREEN" 2>/dev/null && chmod u+rw "$GREEN" 2>/dev/null
+           echo "Panel light circle: owner/mode $o, the system user's for the session (now $($BB stat -L -c '%u:%g %a' "$GREEN" 2>/dev/null))" ;;
+    esac
+fi
 # Samsung's in-kernel touch booster (input_booster: each touch raises the CPU clocks for a few hundred ms). One UI
 # turns it on through its own services; a guest has none of them, so a session ran without it (enable_event 0):
 # ColorOS on the A36, 0.5.20, frames at 14-18 ms median at 120 Hz, 8 ms with it on (owner: "slightly better").
@@ -2057,7 +2092,16 @@ rm -f "$STAGE/data/oneos_adaptive" "$STAGE/data/oneos_sf_nopin"
 # the A36's optical sensor captured slowly and then not at all on back-to-back touches while rendering could drop
 # to 60 Hz on the still screen (test 10, owner: "stopped recognizing after 1st attempt"); with rendering at
 # 120 Hz it matched every time. One UI also runs the panel at its top rate for the sensor.
-if [ "$(cat "$STAGE/adaptive_panel" 2>/dev/null)" = 1 ] && [ "${ONEOS_GUEST_ADAPTIVE:-1}" = 1 ] && [ -d "$STAGE/data" ] && [ ! -L "$STAGE/data" ]; then
+# 0.5.77 (owner, A36 OriginOS 12-15: "same sluggish UI"): not for OriginOS. With the pin released to its DisplayManager
+# (oneos_dm_refresh) vivo's SurfaceFlinger kept the backdoor flag and a 60 Hz policy (default mode 60 Hz, render 60-60)
+# while DisplayManager asked 120-120: the whole session at 60 Hz. Pinned at [120, 120] it ran at 120.
+# ONEOS_GUEST_VIVO_ADAPTIVE=1 gives OriginOS adaptive refresh again.
+VIVO_ADAPTIVE_OFF=0
+[ -f "$STAGE/rootfs/system/framework/vivo-services.jar" ] && [ "${ONEOS_GUEST_VIVO_ADAPTIVE:-0}" != 1 ] && VIVO_ADAPTIVE_OFF=1
+if [ "$VIVO_ADAPTIVE_OFF" = 1 ]; then
+    rm -f "$STAGE/data/oneos_dm_refresh"
+    echo "Adaptive refresh: off for OriginOS (the panel pinned at its top rate; ONEOS_GUEST_VIVO_ADAPTIVE=1 turns it on)"
+elif [ "$(cat "$STAGE/adaptive_panel" 2>/dev/null)" = 1 ] && [ "${ONEOS_GUEST_ADAPTIVE:-1}" = 1 ] && [ -d "$STAGE/data" ] && [ ! -L "$STAGE/data" ]; then
     # 0.5.56 (owner, A36 Evolution X, 11-30): with the local HBM armed while the fingerprint overlay is up
     # (guest_seh_arm.py) the optical sensor matches every time with rendering at 60-120 Hz ("Works fine"; and
     # "extremely smooth"), so a phone with an in-display sensor takes adaptive rendering too.
@@ -2377,33 +2421,37 @@ BTA_SEH=vendor.samsung.hardware.bluetooth.audio.ISehBluetoothAudioProviderFactor
 BT_WHY=""
 BT_FRAG=$(grep -l -s "vendor.samsung.hardware.bluetooth.audio" /vendor/etc/vintf/manifest/*.xml | head -n 1)
 [ -n "$BT_FRAG" ] || BT_FRAG=$(grep -l -s "vendor.samsung.hardware.bluetooth.audio" /vendor/etc/vintf/manifest.xml)
-# Pull request #416 (ItsJustJoshDev): the Galaxy S22 (SM8450, sku taro) declares Samsung's HAL in
-# /vendor/etc/vintf/manifest_taro.xml, its HIDL 2.1 factory only (reports/BLUETOOTH_HIDL_FINDINGS.md). Read only
-# to say so below; where the manifests above declare nothing the bridge stays off as before.
-BT_SKUFRAG=""
+# Also check SKU and ODM VINTF manifests (e.g. manifest_taro.xml on SM8450).
 if [ -z "$BT_FRAG" ]; then
     BT_SKU=$(getprop ro.boot.product.vendor.sku)
-    BT_SKUFRAG=$(grep -l -s "vendor.samsung.hardware.bluetooth.audio" ${BT_SKU:+"/vendor/etc/vintf/manifest_${BT_SKU}.xml"} \
+    BT_FRAG=$(grep -l -s "vendor.samsung.hardware.bluetooth.audio" ${BT_SKU:+"/vendor/etc/vintf/manifest_${BT_SKU}.xml"} \
         /odm/etc/vintf/manifest*.xml /odm/etc/vintf/manifest/*.xml 2>/dev/null | head -n 1)
 fi
+BT_HIDL=0
 if [ "${ONEOS_GUEST_BT_AUDIO_BRIDGE:-1}" != 1 ]; then
     BT_WHY="off (ONEOS_GUEST_BT_AUDIO_BRIDGE=$ONEOS_GUEST_BT_AUDIO_BRIDGE)"
 elif [ ! -f "$STAGE/oneos_btaudio" ] || [ -L "$STAGE/oneos_btaudio" ]; then
     BT_WHY="no oneos_btaudio in the stage"
-elif [ -z "$BT_FRAG" ] && [ -n "$BT_SKUFRAG" ] && ! grep -qs 'ISehBluetoothAudioProviderFactory' "$BT_SKUFRAG" &&
-     grep -qs 'ISehBluetoothAudioProvidersFactory' "$BT_SKUFRAG"; then
-    BT_WHY="not started: Samsung's Bluetooth audio HAL on this phone is the older HIDL one ($BT_SKUFRAG), which the bridge cannot serve (no Bluetooth audio in the guest)"
 elif [ -z "$BT_FRAG" ]; then
     BT_WHY="not needed (no vendor manifest declares Samsung's Bluetooth audio HAL)"
 elif chmod 755 "$STAGE/oneos_btaudio" && [ "$(timeout 5 "$STAGE/oneos_btaudio" --declared "$BTA_AOSP" 2>/dev/null)" = 1 ]; then
     BT_WHY="not needed (the vendor declares Android's factory itself)"
-elif ! grep -qs 'ISehBluetoothAudioProviderFactory' /vendor/etc/vintf/manifest/*.xml /vendor/etc/vintf/manifest.xml && grep -q 'ISehBluetoothAudioProvidersFactory' "$BT_FRAG"; then
-    # A25, A33, S23 FE: Samsung's older HIDL factory (...ProvidersFactory). The
-    # bridge speaks AIDL to Samsung's AIDL one, which never registers here: no
-    # 15 s wait for it.
-    BT_WHY="not started: Samsung's Bluetooth audio HAL on this phone is the older HIDL one, which the bridge cannot serve (no Bluetooth audio in the guest)"
 elif [ "$(grep -c '</manifest>' "$BT_FRAG")" != 1 ]; then
     BT_WHY="$BT_FRAG is not one manifest; not started"
+elif ! grep -qs 'ISehBluetoothAudioProviderFactory' /vendor/etc/vintf/manifest/*.xml /vendor/etc/vintf/manifest.xml "$BT_FRAG" 2>/dev/null && grep -q 'ISehBluetoothAudioProvidersFactory' "$BT_FRAG" &&
+     grep -q '^ro.build.version.oneui=' "$STAGE/rootfs/system/build.prop" 2>/dev/null; then
+    # One UI's Bluetooth library knows Samsung's HIDL factory itself, but asks for Android's AIDL one first
+    # and always opens the hardware offload session too (hard-coded, no property). The HIDL bridge serves
+    # software sessions only, so com.android.bluetooth aborted 8 times and Bluetooth stayed off (Tab S8 Ultra,
+    # One UI 9.5 beta 3, 2026-12-20: "openProvider(A2DP_HARDWARE_OFFLOAD_ENCODING_DATAPATH) failed 3 times").
+    BT_WHY="not needed (One UI uses Samsung's HIDL Bluetooth audio HAL itself)"
+elif ! grep -qs 'ISehBluetoothAudioProviderFactory' /vendor/etc/vintf/manifest/*.xml /vendor/etc/vintf/manifest.xml "$BT_FRAG" 2>/dev/null && grep -q 'ISehBluetoothAudioProvidersFactory' "$BT_FRAG"; then
+    BT_HIDL=1
+    n=0
+    while [ $n -lt 30 ] && ! timeout 5 lshal 2>/dev/null | grep -q "ISehBluetoothAudioProvidersFactory/default"; do n=$((n + 1)); sleep 0.5; done
+    if ! timeout 5 lshal 2>/dev/null | grep -q "ISehBluetoothAudioProvidersFactory/default"; then
+        BT_WHY="Samsung's HIDL factory was not registered 15 s after the audio HAL restart; not started"
+    fi
 else
     n=0
     while [ $n -lt 30 ] && ! timeout 5 service check "$BTA_SEH" 2>/dev/null | grep -q ": found"; do n=$((n + 1)); sleep 0.5; done
@@ -2415,7 +2463,11 @@ BT_COPY="$STAGE/oneos_bt_vintf.xml"
 if [ -n "$BT_WHY" ]; then
     echo "Bluetooth audio bridge: $BT_WHY"
 else
-    echo "Bluetooth audio bridge: Samsung's factory registered after $((n / 2)) s"
+    if [ "$BT_HIDL" = 1 ]; then
+        echo "Bluetooth audio bridge: Samsung's HIDL factory registered after $((n / 2)) s"
+    else
+        echo "Bluetooth audio bridge: Samsung's factory registered after $((n / 2)) s"
+    fi
     $BB awk '/<\/manifest>/ {
         print "    <hal format=\"aidl\">"
         print "        <name>android.hardware.bluetooth.audio</name>"
@@ -2428,16 +2480,28 @@ else
     if grep -q "IBluetoothAudioProviderFactory/default" "$BT_COPY" && $BB mount -o bind,ro "$BT_COPY" "$BT_FRAG"; then
         echo "$BT_FRAG" > "$STAGE/bt_bridge_vintf"
         touch /apex/apex-info-list.xml
-        # The S24 Ultra with the images that play through the vendor's Bluetooth
-        # module (guest_prepare.sh, apm_s24u_module) takes the name back only when
-        # servicemanager says another process registered it (pull request #358).
-        BT_WATCH=""
-        case "$(getprop ro.product.model):$(getprop ro.soc.model)" in
-            SM-S928*:SM8650)
-                grep -q -E '^  "image": "(pixel9proxl-komodo|pixelos17-onyx|lineage24-infiniti|infinityx41-findx9u|evox17-garnet|pixel18-panther)",$' "$STAGE/.oneos_stage" 2>/dev/null &&
-                    BT_WATCH=--watch-replacements ;;
-        esac
-        (umask 027; $BB nohup "$STAGE/oneos_btaudio" $BT_WATCH > "$STAGE/oneos_btaudio.log" 2>&1 </dev/null &)
+        if [ "$BT_HIDL" = 1 ]; then
+            # Software A2DP for the HIDL bridge; the phone's own value goes to guest_props.overridden so the
+            # return puts it back (One UI would otherwise keep software A2DP until a reboot).
+            bt_off=$(getprop persist.bluetooth.a2dp_offload.disabled)
+            if [ "$bt_off" != true ] && $RP -n persist.bluetooth.a2dp_offload.disabled true 2>/dev/null; then
+                grep -q '^persist.bluetooth.a2dp_offload.disabled=' "$STAGE/guest_props.overridden" 2>/dev/null ||
+                    echo "persist.bluetooth.a2dp_offload.disabled=$bt_off" >> "$STAGE/guest_props.overridden"
+            fi
+            setprop log.tag.BTAudioProviderSession_2_1 SILENT 2>/dev/null || true
+            (umask 027; $BB nohup "$STAGE/oneos_btaudio" --hidl > "$STAGE/oneos_btaudio.log" 2>&1 </dev/null &)
+        else
+            # The S24 Ultra with the images that play through the vendor's Bluetooth
+            # module (guest_prepare.sh, apm_s24u_module) takes the name back only when
+            # servicemanager says another process registered it (pull request #358).
+            BT_WATCH=""
+            case "$(getprop ro.product.model):$(getprop ro.soc.model)" in
+                SM-S928*:SM8650)
+                    grep -q -E '^  "image": "(pixel9proxl-komodo|pixelos17-onyx|lineage24-infiniti|infinityx41-findx9u|evox17-garnet|pixel18-panther)",$' "$STAGE/.oneos_stage" 2>/dev/null &&
+                        BT_WATCH=--watch-replacements ;;
+            esac
+            (umask 027; $BB nohup "$STAGE/oneos_btaudio" $BT_WATCH > "$STAGE/oneos_btaudio.log" 2>&1 </dev/null &)
+        fi
         n=0
         while [ $n -lt 25 ] && ! timeout 5 service check "$BTA_AOSP" 2>/dev/null | grep -q ": found"; do n=$((n + 1)); sleep 0.2; done
         echo "Bluetooth audio bridge: $(timeout 5 "$STAGE/oneos_btaudio" --check 2>&1) (manifest: $BT_FRAG; $(head -n 1 "$STAGE/oneos_btaudio.log" 2>/dev/null))"
@@ -2566,7 +2630,9 @@ if [ "${ONEOS_GUEST_CHARGER_BRIDGE:-1}" = 1 ] &&
     CHARGER_VINTF=1
 fi
 PERF_VINTF=0
-if [ $GUEST_OPLUS = 1 ] && [ "${ONEOS_GUEST_PERF_STUB:-1}" = 1 ] &&
+# The guest's oplus-services.jar here, not $GUEST_OPLUS: that is set further down (up to 0.5.73 this test read it
+# empty, "[: 1: unexpected operator/operand" in every ColorOS start, and IPerformance was never declared; A26 R3179).
+if [ -f "$STAGE/rootfs/system/framework/oplus-services.jar" ] && [ "${ONEOS_GUEST_PERF_STUB:-1}" = 1 ] &&
    ! $BB grep -qF "vendor.oplus.hardware.performance" /vendor/etc/vintf/manifest.xml /vendor/etc/vintf/manifest/*.xml /odm/etc/vintf/manifest.xml /odm/etc/vintf/manifest/*.xml 2>/dev/null; then
     PERF_VINTF=1
 fi
@@ -2621,6 +2687,20 @@ else
     else
         echo "URCC bridge: could not declare IUrcc over $URCC_FRAG; not started"
     fi
+fi
+# OriginOS touch booster (0.5.77, owner's A36: "we need the cpu or touch booster ColorOS has, for vivo too"): OriginOS
+# asks vivo's vendor.vivo.hardware.vperf@1.0::IVPerf and MediaTek's power HAL for its touch, scroll and launch boosts,
+# which a Galaxy does not have. OneOSUrccBridge --touch reads the host's touchscreen and asks Samsung's HyPer for the
+# tiers ColorOS's URCC gets (finger down / lift: animation, moving: scroll), with the same thermal and screen-off rules.
+# Stops on the session's stop flag. ONEOS_GUEST_TOUCH_BOOST=0 leaves it off.
+rm -f "$STAGE/touch_boost.log"
+if [ "${ONEOS_GUEST_TOUCH_BOOST:-1}" = 1 ] && [ -f "$STAGE/rootfs/system/framework/vivo-services.jar" ] &&
+   [ -f "$STAGE/OneOSEdmStub.dex" ] && [ ! -L "$STAGE/OneOSEdmStub.dex" ] &&
+   timeout 5 service check vendor.samsung.hardware.hyper.ISehHyPer/default 2>/dev/null | grep -q ": found"; then
+    TB_APP=/system/bin/app_process64
+    [ -x "$TB_APP" ] || TB_APP=/system/bin/app_process
+    (umask 027; cd / && CLASSPATH="$STAGE/OneOSEdmStub.dex" $BB nohup "$TB_APP" /system/bin OneOSUrccBridge --touch "$STAGE/data/oneos_rec_stop" > "$STAGE/touch_boost.log" 2>&1 &)
+    echo "Touch booster: started for OriginOS (Samsung HyPer; log touch_boost.log)"
 fi
 # The dimension overlay helper the UI activator runs in the guest (0.4.33).
 rm -f "$STAGE/data/oneos_overlay_dimen.dex"
@@ -3988,6 +4068,19 @@ while true; do
                         $BB nsenter -t \$PID -m /system/bin/sh /data/oneos_genv.sh /system/bin/settings put system min_refresh_rate 0
                         echo \"[UI Activator] refresh rate: default High set (oplus_customize_screen_refresh_rate=\${ORR:-unset} -> $GUEST_HIGH_ORR, peak $GUEST_REFRESH)\" ;;
                 esac
+            elif [ $GUEST_ONEUI = 1 ]; then
+                # One UI guests keep Motion Smoothness in secure refresh_rate_mode (0 Standard 60 Hz, 1 Adaptive).
+                RRM=\$($BB nsenter -t \$PID -m /system/bin/sh /data/oneos_genv.sh /system/bin/settings get secure refresh_rate_mode 2>/dev/null)
+                case \"\$RRM\" in
+                    0)
+                        $BB nsenter -t \$PID -m /system/bin/sh /data/oneos_genv.sh /system/bin/settings put system peak_refresh_rate 60.0
+                        $BB nsenter -t \$PID -m /system/bin/sh /data/oneos_genv.sh /system/bin/settings put system min_refresh_rate 0
+                        echo '[UI Activator] refresh rate: One UI guest keeping user Standard 60 Hz (refresh_rate_mode=0)' ;;
+                    *)
+                        $BB nsenter -t \$PID -m /system/bin/sh /data/oneos_genv.sh /system/bin/settings put system peak_refresh_rate $GUEST_REFRESH
+                        $BB nsenter -t \$PID -m /system/bin/sh /data/oneos_genv.sh /system/bin/settings put system min_refresh_rate 0
+                        echo \"[UI Activator] refresh rate: One UI guest adaptive (refresh_rate_mode=\${RRM:-unset}, peak $GUEST_REFRESH, min 0)\" ;;
+                esac
             elif [ -f $STAGE/data/oneos_dm_refresh ]; then
                 # 0.5.56: the panel is the guest DisplayManager's (oneos_dm_refresh): its Screen refresh rate settings
                 # are the user's. Set once for a new stage (peak at the panel's top, no minimum: 60 Hz on a still
@@ -4699,6 +4792,19 @@ while true; do
                printf '%s\n' \"\$uia_pkgs\" | grep -qx 'package:com.qualcomm.qti.workloadclassifier'; then
                 $BB timeout 15 $BB nsenter -t \$PID -m /system/bin/sh /data/oneos_genv.sh /system/bin/pm disable-user --user 0 com.qualcomm.qti.workloadclassifier >/dev/null 2>&1 &&
                     echo '[UI Activator] workloadclassifier: disabled com.qualcomm.qti.workloadclassifier (non-QTI host)'
+            fi
+            # Crash loops in every session of these guests (12-17 report sweep): OPPO's updater com.oplus.ota looks for
+            # update_engine, which a guest has none of (IllegalStateException: Failed to find update_engine, 21-23 times
+            # a session, A56 ColorOS b11ccea3/9d09758f); Google's hotword enrollment stubs hotwordenrollment.okgoogle and
+            # .xgoogle die at start (ClassNotFoundException ...EnrollmentUtil, ColorOS A24/A16 4G/M17, Pixel 18 A26).
+            # A guest updates through OneOS, never OTA. ONEOS_GUEST_DISABLE_CRASHERS=0 keeps them.
+            if [ \"${ONEOS_GUEST_DISABLE_CRASHERS:-1}\" = 1 ]; then
+                for cp in com.oplus.ota com.android.hotwordenrollment.okgoogle com.android.hotwordenrollment.xgoogle; do
+                    if printf '%s\n' \"\$uia_pkgs\" | grep -qx \"package:\$cp\"; then
+                        $BB timeout 15 $BB nsenter -t \$PID -m /system/bin/sh /data/oneos_genv.sh /system/bin/pm disable-user --user 0 \"\$cp\" >/dev/null 2>&1 &&
+                            echo \"[UI Activator] \$cp disabled (crash loop in a guest)\"
+                    fi
+                done
             fi
             # QTI-only services inside ColorOS guests: useless on non-Qualcomm hosts (avoid missing QMI/DPM IPC and RAM waste).
             # Host QCA BT/Wi-Fi packages are never touched. ONEOS_GUEST_DISABLE_QTI_PKGS=0 keeps them.
@@ -5996,6 +6102,24 @@ while true; do
                         echo \"[UI Activator] Settings: Smooth display (refresh rate) shown (config_show_smooth_display was false)\"
                 fi
             fi
+            # 0.5.76 (Galaxy A15 SM-A155F, LineageOS 24 built for the OnePlus 15, rust10l R3365): wired 3.5 mm headphones
+            # never detected. The MediaTek jack is an input device ('mt6789-mt6366 Headset Jack'; getevent in the guest:
+            # SW_MICROPHONE_INSERT 1/0 on every plug) and there is no h2w switch, but the image's framework-res has
+            # config_useDevInputEventForAudioJack false (One UI: true), so WiredAccessoryManager only watched the absent
+            # h2w uevent. Set true where the kernel has a jack input device and no h2w; read at system_server start, so
+            # from the next session. ONEOS_GUEST_JACK_INPUT=0 leaves it.
+            if [ \"${ONEOS_GUEST_JACK_INPUT:-1}\" = 1 ] && [ ! -e /sys/class/switch/h2w ] &&
+               grep -q '^N: Name=.*Jack' /proc/bus/input/devices 2>/dev/null; then
+                UDJ=\$(timeout 20 $BB nsenter -t \$PID -m /system/bin/sh /data/oneos_genv.sh /system/bin/cmd overlay lookup android android:bool/config_useDevInputEventForAudioJack 2>/dev/null | tr -d '\r' | head -n 1)
+                if [ \"\$UDJ\" = false ]; then
+                    if gxo fabricate --target android --name OneOSJackInput android:bool/config_useDevInputEventForAudioJack 0x12 0xffffffff &&
+                       gxo enable --user 0 com.android.shell:OneOSJackInput; then
+                        echo \"[UI Activator] wired headphones: the jack's input events used (config_useDevInputEventForAudioJack was false; from the next session)\"
+                    else
+                        echo \"[UI Activator] wired headphones: jack overlay not made\"
+                    fi
+                fi
+            fi
             # AOD (Pixel on the Z Fold8 Ultra, 0.4.59 test): a Pixel names its doze
             # service and \"AOD available\" in its vendor overlay, and a guest runs on
             # One UI's vendor, so the guest's dream manager had getDozeComponent()=null
@@ -6629,21 +6753,83 @@ fi
 # every 3 s it reads the top-app group and marks the main and RenderThread threads of each app it has not seen
 # (pid and start time), and the window animation threads of SystemUI and system_server. Live on the A36, Pixel 18:
 # "definitely slightly better". Qualcomm WALT kernels only; ColorOS marks its own. ONEOS_GUEST_UX_BOOST=0 leaves it.
+# 0.5.78 (pull request #520, digoxi): also the display threads, the guest's SurfaceFlinger (found by its root, never
+# One UI's) and the vendor composer's, read again only when one of them restarts or its thread count changes, and
+# the top-app list read without a cat and a tr every 3 s. The composer is the phone's own process: the return stops
+# this loop first (data/oneos_rec_stop) and restarts the composer later (return_to_oneui.sh), so One UI's starts
+# unmarked. ONEOS_GUEST_UX_BOOST_DISPLAY=0 marks the app threads only.
 if [ $GUEST_OPLUS = 0 ] && [ "${ONEOS_GUEST_UX_BOOST:-1}" = 1 ] && [ -w /proc/sys/walt/sched_low_latency ] &&
    [ -w /proc/sys/walt/sched_per_task_boost ] && [ -d /dev/cpuset/top-app ]; then
     cat > "$STAGE/oneos_uxboost.sh" <<'UXBOOSTEOF'
 #!/system/bin/sh
-# WALT low latency + per-task boost for the drawing threads: oneos_uxboost.sh <stage>.
+# WALT low latency + per-task boost for the drawing threads: oneos_uxboost.sh <stage> [display threads 0|1].
 STAGE=$1
+DISP=${2:-1}
 W=/proc/sys/walt
 L=$STAGE/uxboost.log
 SEEN=' '
+SF_PID=''
+SF_KEY=''
+COMP_PID=''
+COMP_KEY=''
+tick=0
+disp_n=0
 n=0
 mark() { echo "$1 1" > $W/sched_low_latency 2>/dev/null; echo "$1 1" > $W/sched_per_task_boost 2>/dev/null; }
+mark_display() {
+    _sp=$1; _prev=$2
+    read -r st < "/proc/$_sp/stat" 2>/dev/null || return 1
+    set -- ${st##*) }
+    _key="$_sp:${20}:${18}"
+    [ "$_key" = "$_prev" ] && return 1
+    _sm=0
+    for t in /proc/$_sp/task/*; do
+        read -r tn < "$t/comm" 2>/dev/null || continue
+        case "$tn" in
+            surfaceflinger|RenderEngine|TimerDispatch|app|"RE Completion"|composer-servic|composer|DISPLAY_THREAD|SDM_EventThread)
+                mark "${t##*/}"; _sm=$((_sm + 1)) ;;
+        esac
+    done
+    if [ $_sm -gt 0 ]; then
+        disp_n=$((disp_n + 1))
+        [ $disp_n -le 40 ] && echo "$(date +%T) display pid $_sp: $_sm thread(s)" >> $L
+    fi
+    return 0
+}
 echo "$(date +%T) start" > $L
 last=''
 while [ -s $STAGE/guest_mntns ] && [ ! -f $STAGE/data/oneos_rec_stop ]; do
-    cur=$(cat /dev/cpuset/top-app/cgroup.procs 2>/dev/null | tr '\n' ' ')
+    disp_check=0
+    if [ "$DISP" = 1 ]; then
+        if [ -n "$SF_PID" ] && [ ! -e "/proc/$SF_PID/root/data/oneos_genv.sh" ]; then
+            SF_PID=''; SF_KEY=''; disp_check=1
+        fi
+        if [ -z "$SF_PID" ]; then
+            for _p in $(pidof surfaceflinger 2>/dev/null); do
+                [ -e "/proc/$_p/root/data/oneos_genv.sh" ] && { SF_PID=$_p; disp_check=1; break; }
+            done
+        fi
+        if [ -n "$COMP_PID" ] && [ ! -d "/proc/$COMP_PID" ]; then
+            COMP_PID=''; COMP_KEY=''; disp_check=1
+        fi
+        if [ -z "$COMP_PID" ] && { [ $disp_check -eq 1 ] || [ $((tick % 10)) -eq 0 ]; }; then
+            for _cn in vendor.qti.hardware.display.composer-service vendor.qti.hardware.display.composer3-service android.hardware.graphics.composer3-service.qti; do
+                _cp=$(pidof "$_cn" 2>/dev/null)
+                if [ -n "$_cp" ]; then
+                    COMP_PID=${_cp%% *}; disp_check=1; break
+                fi
+            done
+        fi
+        if [ $disp_check -eq 1 ] || [ $((tick % 10)) -eq 0 ]; then
+            if [ -n "$SF_PID" ] && mark_display "$SF_PID" "$SF_KEY"; then SF_KEY=$_key; fi
+            if [ -n "$COMP_PID" ] && mark_display "$COMP_PID" "$COMP_KEY"; then COMP_KEY=$_key; fi
+        fi
+        tick=$((tick + 1))
+    fi
+    cur=''
+    if [ -r /dev/cpuset/top-app/cgroup.procs ]; then
+        while read -r _p || [ -n "$_p" ]; do cur="$cur $_p"; done < /dev/cpuset/top-app/cgroup.procs
+    fi
     if [ "$cur" != "$last" ]; then
         last=$cur
         NEW=' '
@@ -6681,8 +6867,13 @@ done
 echo "$(date +%T) stop" >> $L
 UXBOOSTEOF
     chmod 700 "$STAGE/oneos_uxboost.sh"
-    $BB sh -c "echo \$\$ > /sys/fs/cgroup/cgroup.procs 2>/dev/null; exec /system/bin/sh $STAGE/oneos_uxboost.sh $STAGE" </dev/null >/dev/null 2>&1 &
-    echo "UX boost: the drawing threads of the app in use, SystemUI and window animations low-latency in WALT ($STAGE/uxboost.log)"
+    UXD=0; [ "${ONEOS_GUEST_UX_BOOST_DISPLAY:-1}" = 1 ] && UXD=1
+    $BB sh -c "echo \$\$ > /sys/fs/cgroup/cgroup.procs 2>/dev/null; exec /system/bin/sh $STAGE/oneos_uxboost.sh $STAGE $UXD" </dev/null >/dev/null 2>&1 &
+    if [ $UXD = 1 ]; then
+        echo "UX boost: drawing, SurfaceFlinger and composer threads low-latency in WALT ($STAGE/uxboost.log)"
+    else
+        echo "UX boost: the drawing threads of the app in use, SystemUI and window animations low-latency in WALT ($STAGE/uxboost.log)"
+    fi
 fi
 
 # 0.5.66 (owner, A36 Pixel 18 12-10: "feels like 60 Hz" in a dark room): the 12-06 60 Hz zone for AOD (brightness 0,
@@ -6885,17 +7076,44 @@ if [ $HEAT_CAP = 1 ] || [ $GUEST_THERMAL_MAP = 1 ] || [ $CHARGE_BRIDGE = 1 ]; th
         sk=''
         if [ \$sample_therm = 1 ]; then
             P=\$(pidof system_server | awk '{print \$1}')
-            [ -n \"\$P\" ] && sk=\$(timeout 10 $BB nsenter -t \$P -m /system/bin/sh /data/oneos_genv.sh /system/bin/dumpsys thermalservice 2>/dev/null | sed -n '/^Current temperatures from HAL/,/^[^[:space:]]/p' | sed -n 's/.*mValue=\([-0-9.]*\), mType=[0-9]*, mName=SKIN,.*/\1/p' | head -n 1)
+            [ -n \"\$P\" ] && sk=\$(timeout 10 $BB nsenter -t \$P -m /system/bin/sh /data/oneos_genv.sh /system/bin/dumpsys thermalservice 2>/dev/null | sed -n '/^Current temperatures from HAL/,/^[^[:space:]]/p' | sed -n 's/.*mValue=\([-0-9.]*\), mType=[0-9]*, mName=[Ss][Kk][Ii][Nn][A-Za-z0-9_-]*,.*/\1/p' | head -n 1)
         fi
-        if [ -n \"\$sk\" ] && [ $GUEST_THERMAL_MAP = 1 ]; then
-            [ \"\$P\" = \"\$lp\" ] || tl=-1
+        # 0.5.73: the cap follows the hotter of the guest's skin sensor and the battery. A thermal HAL without a sensor
+        # named SKIN left sk empty and nothing capped at all, and on the Z Flip5 (tester 12-12) the battery went from
+        # 40.8 to 59.5 C in two minutes at 3 A while the skin sensor showed 47.6 C, so the cap stayed at 65 % and the
+        # guest's own battery guard powered the phone off.
+        if [ \$sample_therm = 1 ]; then
+            _b=\$(cat /sys/class/power_supply/battery/temp 2>/dev/null)
+            case \"\$_b\" in ''|*[!0-9]*) ;; *) _bt=\$((_b / 10)).\$((_b % 10))
+                if [ -z \"\$sk\" ] || awk -v b=\"\$_bt\" -v s=\"\$sk\" 'BEGIN { exit !(b > s) }'; then
+                    [ \"\${skin_src:-}\" = battery ] || echo \"\$(date +%T) battery \$_bt C is above the skin sensor (\${sk:-none}): the cap follows the battery\" >> \$F
+                    skin_src=battery; sk=\$_bt
+                else
+                    skin_src=skin
+                fi ;;
+            esac
+        fi
+        if [ -n \"\$sk\" ] && [ $GUEST_THERMAL_MAP = 1 ] && [ -n \"\$P\" ]; then
+            [ \"\$P\" = \"\$lp\" ] || { tl=-1; tf=''; }
             lp=\$P
             nt=\$(awk -v s=\"\$sk\" -v l=\$tl 'BEGIN { t[1] = 47; t[2] = 50; t[3] = 53; t[4] = 56; if (l < 0) l = 0; while (l < 4 && s >= t[l + 1]) l++; while (l > 0 && s < t[l] - 1) l--; print l }')
             if [ \"\$nt\" != \"\$tl\" ]; then
                 if [ \"\$nt\" = 4 ]; then a=reset; w=\"the HAL status again\"; else a=\"override-status \$nt\"; w=\$nt; fi
-                r=\$(timeout 10 $BB nsenter -t \$P -m /system/bin/sh /data/oneos_genv.sh /system/bin/cmd thermalservice \$a 2>&1 | head -n 2 | tr '\\n' ' ')
-                echo \"\$(date +%T) skin \$sk C: guest thermal status \$w (cmd thermalservice \$a: \${r:-ok})\" >> \$F
-                tl=\$nt
+                o=\$(timeout 10 $BB nsenter -t \$P -m /system/bin/sh /data/oneos_genv.sh /system/bin/cmd thermalservice \$a 2>&1); rc=\$?
+                r=\$(printf '%s' \"\$o\" | head -n 2 | tr '\\n' ' ')
+                g=\${r:-ok}; [ \$rc = 0 ] || g=\"\$g rc=\$rc\"
+                # Issue #526 (S24 FE ColorOS 17): the first samples came before the guest's system_server and its
+                # thermalservice, and tl was set anyway, so the override never came. Only a status the guest took
+                # counts; a failed one is tried again at the next sample, logged once while it fails the same way.
+                tok=1; [ \$rc = 0 ] || tok=0
+                case \"\$r\" in *\"Can't find service\"*) tok=0 ;; esac
+                if [ \$tok = 1 ]; then
+                    echo \"\$(date +%T) skin \$sk C: guest thermal status \$w (cmd thermalservice \$a: \$g)\" >> \$F
+                    tl=\$nt; tf=''
+                elif [ \"\$a \$g\" != \"\$tf\" ]; then
+                    echo \"\$(date +%T) skin \$sk C: guest thermal status \$w not taken (cmd thermalservice \$a: \$g), tried again at the next sample\" >> \$F
+                    tf=\"\$a \$g\"
+                fi
             fi
         fi
         if [ -n \"\$sk\" ] && [ $HEAT_CAP = 1 ]; then

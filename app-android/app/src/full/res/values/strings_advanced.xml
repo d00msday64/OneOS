@@ -110,6 +110,7 @@
     <string name="space_card_old">Old copies</string>
     <string name="space_old_line">When setup starts a system fresh, it keeps the one before as an old copy. Delete one to free its space.</string>
     <string name="space_listing">Looking for old copies…</string>
+    <string name="space_waiting">Waiting for the other OneOS task to finish…</string>
     <string name="space_not_read">Couldn\'t read the old copies</string>
     <string name="space_not_read_line">Try Check again. The reason is under Details.</string>
     <string name="space_none">No old copies</string>
@@ -478,4 +479,6 @@
     <string name="guest_fp_clear_action">Remove</string>
     <string name="guest_fp_clear_done">Fingerprints added in other systems were removed. Your One UI fingerprints stay.</string>
     <string name="guest_fp_clear_failed">Could not remove them: %1$s</string>
+    <string name="advanced_auto_logs_title">Save logs after each session</string>
+    <string name="advanced_auto_logs_summary">After you come back to One UI, the last session\'s logs are saved for reports. Turn off to skip that wait every time; you can still save them from Last session until your next switch.</string>
 </resources>

@@ -113,6 +113,13 @@ class StageAuditTest {
         assertTrue(script.contains("        nothing-a-a16) echo nothingos5-asteroids ;;\n"))
     }
 
+    /** 0.5.73: HyperOS 4 Global's One UI 8 set reads installd's codes at runtime, so the table check accepts One UI 8's (S22 testers 12-12 were refused at setup). */
+    @Test
+    fun hyperOsOnTheS22sPassesTheTableCheck() {
+        assertTrue(script.contains("    if [ \"\$ONEOS_A17_ON_A16\" = 1 ] && [ \"\$2\" = hyperos-hongkong ] && in_list \"\$1\" \"\$HYPEROS_A16_PROFILES\"; then\n        echo hyper-hk-a16; return 0\n"))
+        assertTrue(script.contains("        hyperos-hongkong) in_list \"\${M_PROFILE:-\${P_PROFILE:-}}\" \"\$HYPEROS_A16_PROFILES\" ;;\n"))
+    }
+
     @Test
     fun selfUpdateGetsNoMoreThanItsOwnInstall() {
         fun bad(from: String, to: String) {
@@ -387,7 +394,7 @@ class StageAuditTest {
         val exec = Regex("""^\s+(\S+)\) echo 0755 ;;$""", RegexOption.MULTILINE).find(function("file_mode"))!!.groupValues[1].split('|')
         fun mode(n: String) = if (exec.any { glob(it, n) }) "0755" else "0644"
         for (set in PackageSets.ALL) for (f in set.files) assertEquals("${set.id} ${f.name}", f.mode, mode(f.name))
-        val notExecutable = setOf("guest_zygisk.so", "guest_vector.bundle", "guest_manager.apk", "oneos_boot_icon.png", "OneOSBootStatus.dex", "host_installd.txt", "OneOSEdmStub.dex", "OneOSOverlayDimen.dex", "OneOSAmbientTrigger.dex", "OneOSPixelCorners.apk", "OneOSEvoxCorners.apk", "OneOSPixel18Corners.apk", "OneOSGsi18Corners.apk", "OneOSPixel18Display.apk", "OneOSDefaultRefresh.apk", "OneOSPowerProfile.apk", "OneOSHyperDoze.apk", "OneOSMicTile.apk", "oneos_devices.tsv", "oneos_devpics.tar", "OneOSFold8Geometry.dex", "OneOSGalleryStub.apk", "oneos_c2nrect.so", "liboneos_sbaidl.so", "OneOSRcdCorners.apk", "OneOSTabS9FeBrightness.apk", "OneOSTabDesktop.apk", "OneOSTabSettings.apk", "OneOSTabNoCutout.apk", "OneOSTabNoAod.apk", "OneOSTabS8LcdBrightness.apk", "OneOSTabS8uFingerprint.apk", "oneos_tab_settings.patch", "OneOSTabS9FeCamCompat.jar", "samcam_oneui_compat.txt", "OneOSCamOneUiCompat-e5.m.jar", "OneOSCamOneUiCompat-f5.k.jar", "OneOSCamOneUiCompat-x1.k.jar")
+        val notExecutable = setOf("guest_zygisk.so", "guest_vector.bundle", "guest_manager.apk", "oneos_boot_icon.png", "OneOSBootStatus.dex", "host_installd.txt", "OneOSEdmStub.dex", "OneOSOverlayDimen.dex", "OneOSAmbientTrigger.dex", "OneOSCsc.dex", "OneOSPixelCorners.apk", "OneOSEvoxCorners.apk", "OneOSPixel18Corners.apk", "OneOSGsi18Corners.apk", "OneOSPixel18Display.apk", "OneOSDefaultRefresh.apk", "OneOSJackInput.apk", "OneOSNoHidlBiometrics.apk", "OneOSPowerProfile.apk", "OneOSHyperDoze.apk", "OneOSMicTile.apk", "oneos_devices.tsv", "oneos_devpics.tar", "OneOSFold8Geometry.dex", "OneOSGalleryStub.apk", "oneos_c2nrect.so", "liboneos_sbaidl.so", "OneOSRcdCorners.apk", "OneOSTabS9FeBrightness.apk", "OneOSTabDesktop.apk", "OneOSTabSettings.apk", "OneOSTabNoCutout.apk", "OneOSTabNoAod.apk", "OneOSTabS8LcdBrightness.apk", "OneOSTabS8uFingerprint.apk", "oneos_tab_settings.patch", "OneOSTabS9FeCamCompat.jar", "samcam_oneui_compat.txt", "OneOSCamOneUiCompat-e5.m.jar", "OneOSCamOneUiCompat-f5.k.jar", "OneOSCamOneUiCompat-x1.k.jar")
         for (n in RootScript.SCRIPTS) assertEquals(n, if (n in notExecutable) "0644" else "0755", mode(n))
         // session.env values: what root accepts is what the app generates (StageScriptTest runs it).
         for (p in enabled) SessionEnv.generate(p)

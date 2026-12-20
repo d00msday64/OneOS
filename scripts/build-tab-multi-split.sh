@@ -8,7 +8,7 @@
 set -e
 [ $# -eq 2 ] || { echo "usage: $0 <framework_patched_oneui8.jar> <out.jar>" >&2; exit 2; }
 R=$(cd "$(dirname "$0")/.." && pwd); IN=$1; OUT=$2
-BASE=2c0255146b3e2b0268977050674dcf6d0971338e2dd1af247d8048d7297e97cc
+BASE=81306bc88200ae32921220308252d90dc1cc6919ab3f39fbb44a8971da124b40
 [ "$(shasum -a 256 "$IN" | cut -d' ' -f1)" = "$BASE" ] || { echo "$IN is not the set's framework_patched_oneui8.jar" >&2; exit 1; }
 SDK=${ANDROID_HOME:-/opt/android-sdk}; BT=$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)
 G=${GRADLE_USER_HOME:-$HOME/.gradle}/caches/modules-2/files-2.1

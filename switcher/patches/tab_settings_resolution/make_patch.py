@@ -15,9 +15,10 @@ import struct
 import sys
 import zlib
 
-FROM = "24c88f7d4a264305063630b955332925cb322bf425963bee6b07498ca9f9ac67"
+# One UI 9.5 beta 3 (S948BXXU7ZZLC); beta 2 was 24c88f7d..., its instructions 6200c8435411e703711037140100...
+FROM = "9dac1d996527cd60f897425ced141235554224d23b5e961df09f76536b010e95"
 # getAvailabilityStatus' instructions (find_method.py): the const/4 v1, 0 is the 13th code unit.
-INSNS = bytes.fromhex("6200c8435411e703711037140100" "0a01380104001251" "0f0112010f01")
+INSNS = bytes.fromhex("6200974454115d04711061140100" "0a01380104001251" "0f0112010f01")
 
 
 def main(apk_path, out_path):
