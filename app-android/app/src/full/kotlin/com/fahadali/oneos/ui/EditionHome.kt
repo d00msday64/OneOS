@@ -50,6 +50,7 @@ import com.fahadali.oneos.core.root.LastSession
 import com.fahadali.oneos.core.root.OldStage
 import com.fahadali.oneos.core.root.OutcomeKind
 import com.fahadali.oneos.session.AppUpdater
+import com.fahadali.oneos.session.HotfixNotice
 import com.fahadali.oneos.session.LaunchJob
 import com.fahadali.oneos.session.LogJob
 import com.fahadali.oneos.session.OldStagesJob
@@ -278,6 +279,8 @@ class StatusHomeFragment : Fragment(R.layout.home_content) {
         // Back from Settings (screen lock removed?), from the root app, or a new open: read again.
         Readiness.onResume(requireContext())
         AppUpdater.check(requireContext()) // Tab S8 fork: the fork's own releases (AppUpdater.checkFork)
+        // Tab S8 fork: no OneOS fixes (HotfixStore): upstream's fixes are keyed to upstream's builds and could replace
+        // the fork's scripts (HotfixStore.FORK_NO_FIXES keeps them off everywhere).
         redraw()
     }
 
@@ -317,9 +320,10 @@ class StatusHomeFragment : Fragment(R.layout.home_content) {
         val prep = PrepareJob.state
         val launch = LaunchJob.state
         val logs = LogJob.state
+        // The start first (12-20): it may add a OneOS fix through the setup's own steps, and Home then says Switching.
         val job = when {
-            prep.busy -> HomeJob(HomeJob.Kind.SETUP, prep.image, prep.percent)
             launch.busy || launch.phase == LaunchJob.Phase.LAUNCHED -> HomeJob(HomeJob.Kind.SWITCH, launch.image ?: report?.image)
+            prep.busy -> HomeJob(HomeJob.Kind.SETUP, prep.image, prep.percent)
             logs.busy && logs.recovering -> HomeJob(HomeJob.Kind.RESTORE)
             else -> null
         }
@@ -365,6 +369,8 @@ class StatusHomeFragment : Fragment(R.layout.home_content) {
         footer(activity, s)
         spaceCards(root)
         refusalDialog(activity)
+        // 12-20: a OneOS fix turned off after a failed start, said once (the log save after the return decides it).
+        HotfixNotice.show(activity)
         quickSwitch(activity, s)
     }
 
@@ -677,7 +683,8 @@ class StatusHomeFragment : Fragment(R.layout.home_content) {
         OutcomeKind.GUEST_SHUTDOWN -> R.string.home_how_off
         OutcomeKind.PREPARE_FAILED, OutcomeKind.REFUSED -> R.string.home_how_none
         OutcomeKind.DRY_RUN -> R.string.home_how_test
-        OutcomeKind.UNKNOWN -> R.string.home_how_other
+        // Never a session's end (a share from inside the running system); kept for the when to stay exhaustive.
+        OutcomeKind.UNKNOWN, OutcomeKind.LIVE -> R.string.home_how_other
     }
 
     // Rows ===================================================================
@@ -949,7 +956,13 @@ class StatusHomeFragment : Fragment(R.layout.home_content) {
         }
         find<TextView>(R.id.home_caption)?.let { c ->
             val text = when (s.kind) {
-                HomeState.Kind.READY -> getString(R.string.home_caption_switch)
+                // 12-20: a OneOS fix waits for this system; the start adds it (a little longer, said here).
+                HomeState.Kind.READY -> when {
+                    s.finding?.reason != SwitchGates.R_IMAGE_FIX_READY -> getString(R.string.home_caption_switch)
+                    // The staged fix was turned off or withdrawn: the start puts back the files that worked before.
+                    s.finding?.level == Level.BLOCK -> getString(R.string.hotfix_start_note_restore)
+                    else -> getString(R.string.hotfix_home_caption)
+                }
                 HomeState.Kind.FIX -> s.problem?.line
                 HomeState.Kind.NOTHING_SET_UP -> if (s.primary == FixAction.SET_UP) getString(R.string.home_caption_setup) else null
                 else -> null
@@ -963,6 +976,7 @@ class StatusHomeFragment : Fragment(R.layout.home_content) {
         when {
             s.kind == HomeState.Kind.WELCOME_BACK && last != null -> {
                 secondary.visibility = View.VISIBLE
+                secondary.isEnabled = true
                 secondary.setText(R.string.home_done)
                 secondary.setOnClickListener {
                     SessionPrefs.setWelcomeSeen(activity, last.sessionId)
@@ -971,6 +985,7 @@ class StatusHomeFragment : Fragment(R.layout.home_content) {
             }
             finding != null -> {
                 secondary.visibility = View.VISIBLE
+                secondary.isEnabled = true
                 secondary.setText(R.string.home_details)
                 secondary.setOnClickListener { details(finding) }
             }

@@ -20,7 +20,7 @@ def cut(a, b):
 UNFREEZE = cut('V1_FREEZER=', 'if [ -n "$GUEST_NS" ]')
 LOOP = cut('if [ -n "$GUEST_NS" ] && [ "$GUEST_NS" != "$HOST_NS" ]; then\n    # Repeated', 'echo "Kill loop finished')
 KILL_NS = UNFREEZE + cut('kill_ns() {', '# Guest processes that outlived')
-STUCK = cut('guest_left() {', 'seen=" "\nfor p in /proc/')
+STUCK = cut('guest_left() {', 'seen=" "\n')
 CHECK = cut('stage_left() {', "# Nor anything on One UI's own partitions")
 PRE = r'''
 say() { echo "SAY $*"; }
@@ -35,6 +35,8 @@ kill() {
     [ -f "$d/frozen" ] && [ "$(cat "$T/freezer/cgroup.procs")" != "$2" ] && return 0
     rm -rf "$d"
 }
+# Upstream's ns_pids (0.5.79) parses "busybox ls -l /proc/*/ns/mnt"; here the same answer from the fake /proc.
+ns_pids() { for q in $T/proc/[0-9]*; do [ "$(readlink "$q/ns/mnt")" = "$1" ] && echo "${q##*/}"; done; return 0; }
 I_NS=mnt:1; B_NS=mnt:2; SELF_NS=mnt:1; GUEST_MM=7:99; S=/data/local/tmp/oneos
 '''
 

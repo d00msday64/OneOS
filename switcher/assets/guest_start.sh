@@ -1154,9 +1154,14 @@ case "${ONEOS_PROFILE:-}:$(getprop ro.product.model)" in tab-s9-fe:*|tab-s9-fe-5
 # Unofficial (2026-12-03): the Galaxy Tab S8 Ultra's slider lagged ~1-1.5 s behind on the 1 s loop; 2 = a 0.3 s loop
 # (one round's dumpsys power + cmd display get-brightness took ~0.1 s there).
 case "${ONEOS_PROFILE:-}" in tab-s8|tab-s8-*) BLFAST=2 ;; esac
+# 0.5.79 test 9: the lowest awake level where the bridge owns the panel. The Galaxy A16 4G's panel is black at 1
+# (R3168: the slider's lowest step went black), so there it is the doze level (max/20 + 1 of the slider's range), lit
+# by design. Every other phone keeps 1. ONEOS_GUEST_BL_FLOOR=<n>: that floor on any phone.
+BLFLOOR=${ONEOS_GUEST_BL_FLOOR:-}
+case "$BLFLOOR" in ''|*[!0-9]*) BLFLOOR=1; case "$(getprop ro.product.model)" in SM-A165*) BLFLOOR=auto ;; esac ;; esac
 if [ $BRIDGE = 1 ]; then
     cat > /data/oneos_bl_bridge.sh <<'BLEOF'
-BL=$1; MAX=$2; ON=$3; LED=$4; BL2=$5; MAX2=$6; FAST=${7:-0}
+BL=$1; MAX=$2; ON=$3; LED=$4; BL2=$5; MAX2=$6; FAST=${7:-0}; FLOOR=${8:-1}
 # DUAL: a cover panel node passed (the Galaxy Z Fold4 only, see guest_start.sh).
 DUAL=0; [ -n "$BL2" ] && [ -w "$BL2/brightness" ] && DUAL=1
 case "${ONEOS_GUEST_BL_BRIDGE:-1}" in force) BLFORCE=1 ;; *) BLFORCE=0 ;; esac
@@ -1205,18 +1210,46 @@ elif [ "$LED" != 1 ] && { [ "$usc" != false ] || [ "$force" != true ]; }; then
     rm -f /data/oneos_bl_refused
     ( timeout 600 logcat -v brief -T 1 -s LightsService:E 2>/dev/null | grep --line-buffered -F "Failed issuing setLightState" | head -n 3 > /data/oneos_bl_refused ) &
     RMON=$!
-    n=0; i=0; b_seen=""; moved=0
+    # 0.5.79 test 9: a move of the node counts only when it follows the guest's brightness. On the Galaxy A16 4G
+    # ColorOS (end3r R3815, 4 sessions; itzse7s 152272: "fine, then after One UI and back stuck at the lowest") the
+    # node moved once at the unlock, the watch left it to a lights HAL that never wrote it again, and the slider was
+    # dead for the session (A34 R3753 the same). Now the brightness is read every second too: the node moving within
+    # 3 s of a change of it is a live HAL (left to it), the node standing still through 2 such changes while awake
+    # is a dead one (taken over). A move with no change of the brightness (unlock, screen on) is only noted.
+    n=0; i=0; b_seen=""; moved=0; ign=0; fref=""; fpend=""; cpend=""; ipend=0
     while [ $i -lt 600 ]; do
         i=$((i + 1)); sleep 1
         if [ "$(wc -l < /data/oneos_bl_refused 2>/dev/null)" -ge 3 ] 2>/dev/null; then n=15; refused=1; break; fi
         cb=$(cat $BL/brightness 2>/dev/null)
+        fx=$(timeout 3 cmd display get-brightness 0 2>/dev/null | head -n 1 | awk '{
+            for (i = 1; i <= NF; i++) if ($i ~ /^[0-9]*[.]?[0-9]+(E-?[0-9]+)?$/) { print $i + 0; exit } }')
+        case "$cb" in ''|*[!0-9]*) ;; *)
+            if [ -n "$fpend" ]; then
+                if [ "$cb" != "$cpend" ]; then
+                    n=0; moved=1; break
+                elif [ $((i - ipend)) -ge 3 ]; then
+                    fpend=""
+                    if [ "$cb" != 0 ] && timeout 3 dumpsys power 2>/dev/null | grep -q '^ *mWakefulness=Awake'; then
+                        ign=$((ign + 1))
+                        echo "$(date +%T) brightness bridge: the brightness changed to $fx and the node stayed at $cb ($ign)"
+                        [ $ign -ge 2 ] && { n=15; ignored=1; break; }
+                    fi
+                fi
+            # The brightness read here is a fraction (0..1) even where the range is in levels (ColorOS 222..10239,
+            # end3r R3822 on test 9: no change was ever seen and the watch left the node after 600 s again).
+            elif [ -n "$fx" ] && [ -n "$fref" ] && [ "$cb" != 0 ] &&
+                 awk -v a="$fx" -v b="$fref" -v lo="${lo:-0}" -v hi="${hi:-1}" 'BEGIN {
+                     d = a - b; if (d < 0) d = -d; r = (a <= 1 && b <= 1) ? 1 : hi - lo; exit !(d > 0.03 * r) }'; then
+                fpend=$fx; cpend=$cb; ipend=$i
+            fi ;;
+        esac
+        [ -z "$fpend" ] && [ -n "$fx" ] && fref=$fx
         case "$cb" in
             ''|*[!0-9]*) n=0; continue ;;
             0) ;;
             *)
-                if [ -z "$b_seen" ]; then b_seen=$cb
-                elif [ "$cb" != "$b_seen" ]; then n=0; moved=1; break
-                fi
+                [ -z "$b_seen" ] && b_seen=$cb
+                [ "$cb" != "$b_seen" ] && { [ $moved = 0 ] && echo "$(date +%T) brightness bridge: node $b_seen -> $cb with no change of the brightness; watching on"; moved=2; b_seen=$cb; }
                 n=0; continue
                 ;;
         esac
@@ -1238,7 +1271,7 @@ elif [ "$LED" != 1 ] && { [ "$usc" != false ] || [ "$force" != true ]; }; then
         f=$(timeout 3 cmd display get-brightness 0 2>/dev/null | head -n 1)
         light=$(echo "$f" | awk -v lo="${lo:-0}" -v hi="${hi:-1}" '{
             for (i = 1; i <= NF; i++) if ($i ~ /^[0-9]*[.]?[0-9]+(E-?[0-9]+)?$/) {
-                print ($i + 0 > lo + 0.05 * (hi - lo)) ? 1 : 0; exit } }')
+                x = $i + 0; print ((x <= 1 && hi + 0 > 1) ? (x > 0.05) : (x > lo + 0.05 * (hi - lo))) ? 1 : 0; exit } }')
         [ "$light" = 1 ] && n=$((n + 1)) || n=0
         [ $n -ge 15 ] && break
     done
@@ -1251,6 +1284,8 @@ elif [ "$LED" != 1 ] && { [ "$usc" != false ] || [ "$force" != true ]; }; then
     else
         if [ "${refused:-0}" = 1 ]; then
             echo "$(date +%T) brightness bridge: the lights HAL refuses the guest's brightness (3x Failed issuing setLightState after $i s); taking the node over"
+        elif [ "${ignored:-0}" = 1 ]; then
+            echo "$(date +%T) brightness bridge: the node did not follow 2 changes of the brightness after $i s; taking the node over"
         else
             echo "$(date +%T) brightness bridge: the lights HAL does not reach the panel (node 0, awake and asking for light for 15 s); taking the node over"
         fi
@@ -1425,6 +1460,8 @@ while :; do
                         y = int(y + 0.5); if (y < 1) y = 1; if (y > m) y = m; print y; exit
                     }')
                 if [ -z "$v" ] && [ "$LED" = 1 ]; then v=$ON; fi
+                [ "$FLOOR" = auto ] && FLOOR=$((NORM / 20 + 1))
+                case "$v" in ''|*[!0-9]*) ;; *) [ "$LED" != 1 ] && [ "$v" -lt "$FLOOR" ] && v=$FLOOR ;; esac
             fi
             ;;
         *) v=""; v2="" ;;
@@ -1451,7 +1488,7 @@ while :; do
     fi
 done
 BLEOF
-    $BB sh /data/oneos_bl_bridge.sh "$BL" "$BLMAX" "$BLON" "$LEDBL" "$BLCOVER" "$BL2MAX" "$BLFAST" </dev/null >> /data/backlight.log 2>&1 &
+    $BB sh /data/oneos_bl_bridge.sh "$BL" "$BLMAX" "$BLON" "$LEDBL" "$BLCOVER" "$BL2MAX" "$BLFAST" "$BLFLOOR" </dev/null >> /data/backlight.log 2>&1 &
     if [ $LEDBL = 1 ]; then echo "[Pivoted Root] Backlight: LED bridge started for $BL"
     elif [ -n "$BLCOVER" ]; then echo "[Pivoted Root] Backlight: dual-panel brightness bridge started for inner $BL and cover $BL2; see backlight.log"
     else echo "[Pivoted Root] Backlight: brightness bridge started for $BL (it runs only if the composer refuses brightness and the system does not use the lights HAL; see backlight.log)"; fi
@@ -2092,9 +2129,24 @@ if [ -f /data/guest_audio.flag ]; then
         # assistant role (no voice interaction service, no keyphrase model) and Samsung Bixby wake-up is turned
         # off; on the Exynos 2200 (s5e9925) this is done before the first model load, at the start.
         # ONEOS_GUEST_HOTWORD_KEEP=1 keeps all of it.
+        # Unofficial (Tab S8 fork, 2026-12-26): on the Galaxy Tab S8 family the Google app keeps the assistant role and
+        # its voice interaction service, so a long press on the side key opens Gemini (it opened and closed again
+        # within seconds: hotword_off took the role, emptied the service and force-stopped the app every 30 s). Voice
+        # wake-up stays off another way: the hotword app op ignored, Bixby wake-up and the two "Hey Google" enrolment
+        # apps disabled, so no keyphrase model can be enrolled for the DSP. If the Qualcomm ADSP audio domain still goes
+        # down right after a recognition start (the check in the loop below), ASSIST_KEEP drops to 0 and everything goes
+        # off as on other phones. ONEOS_GUEST_ASSIST_KEEP=0 turns it off from the start.
+        ASSIST_KEEP=0
+        case "${ONEOS_PROFILE:-}" in tab-s8|tab-s8-*) [ "${ONEOS_GUEST_ASSIST_KEEP:-1}" = 1 ] && ASSIST_KEEP=1 ;; esac
         hotword_off() {
             g=com.google.android.googlequicksearchbox
             o=$(/system/bin/sh /data/oneos_genv.sh /system/bin/cmd appops set $g RECORD_AUDIO_HOTWORD ignore 2>&1 | tr -s " \n" " " | head -c 80)
+            if [ "$ASSIST_KEEP" = 1 ]; then
+                for hwe in com.android.hotwordenrollment.okgoogle com.android.hotwordenrollment.xgoogle com.samsung.android.bixby.wakeup; do
+                    /system/bin/sh /data/oneos_genv.sh /system/bin/pm disable-user --user 0 $hwe >/dev/null 2>&1
+                done
+                return 0
+            fi
             # Not in ColorOS (coloros22test10, Exynos S22 Homak 2a7d158b): there the removal makes the role controller
             # grant the fallback assistant, whose AssistantRoleBehavior.grantAsUser calls
             # VoiceInteractionManager.clearReadScreenContextRequestDeniedCount() on a null manager, and system_server
@@ -2184,11 +2236,28 @@ if [ -f /data/guest_audio.flag ]; then
                 # once per session, never again.
                 rdrift=0
                 [ ! -e /system/framework/oplus-services.jar ] && echo "$ast" | grep -q googlequicksearchbox && [ "${HW_ROLE_TRIED:-0}" = 0 ] && rdrift=1
+                [ "$ASSIST_KEEP" = 1 ] && { vis=""; rdrift=0; }
+                # The enrolment apps disable at the start can come before the package manager answers (pad8test47 on
+                # the Ultra: Bixby wake-up went off, both "Hey Google" enrolment apps stayed on): checked here again.
+                if [ "$ASSIST_KEEP" = 1 ] && ! /system/bin/sh /data/oneos_genv.sh /system/bin/pm list packages -d com.android.hotwordenrollment.okgoogle 2>/dev/null | grep -q okgoogle &&
+                   /system/bin/sh /data/oneos_genv.sh /system/bin/pm list packages com.android.hotwordenrollment.okgoogle 2>/dev/null | grep -q okgoogle; then
+                    hotword_off
+                    echo "$(date +%T) Tab S8: the Hey Google enrolment apps were still enabled: disabled" | tee -a /data/oneos_hotword_off.log
+                fi
                 if { [ -n "$vis" ] && [ "$vis" != null ]; } || ! echo "$hop" | grep -q ignore || [ $rdrift = 1 ]; then
                     [ $rdrift = 1 ] && HW_ROLE_TRIED=1
                     hotword_off
                     echo "$(date +%T) voice wake-up was set up again (voice_interaction_service [$vis], assistant [$ast], $(echo "$hop" | head -c 60)): off again" | tee -a /data/oneos_hotword_off.log
                 fi
+            fi
+            # Tab S8 fork: the assistant kept (ASSIST_KEEP above) and the ADSP went down after a recognition start
+            # anyway: the voice assistant goes off for the rest of the session, as on every other phone.
+            if [ "$ASSIST_KEEP" = 1 ] && [ $((qc % 10)) -eq 0 ] &&
+               logcat -d -b main -s PAL:I COSR:I 2>/dev/null | grep -E "SoundTriggerEngineGsl: StartRecognition|state\(0\) service\(avs/audio\)" |
+                   grep -A1 "StartRecognition" | grep -q "state(0) service(avs/audio)"; then
+                ASSIST_KEEP=0
+                hotword_off
+                echo "$(date +%T) Tab S8: the ADSP audio domain went down after a voice wake-up recognition start with the assistant kept: assistant role and voice interaction service off for this session" | tee -a /data/oneos_hotword_off.log
             fi
             if [ $((qc % 10)) -eq 0 ] && [ ! -f /data/oneos_hotword_off.log ] && [ "${ONEOS_GUEST_HOTWORD_KEEP:-0}" != 1 ] &&
                logcat -d -b main -s COSR:I 2>/dev/null | grep -q "state(0) service(avs/audio)" &&
@@ -2690,6 +2759,30 @@ echo "[Pivoted Root] App storage sweeper started..."
 # zygote sockets are removed just below, before the guest's launcher binds
 # its own. Wifi is already down while the guest boots.
 echo "[Pivoted Root] Restarting the host netd for a fresh DNS resolver..."
+# 0.5.79 test 11 (S22 Ultra on kernel 5.10, abhera d74dc369): guest_prepare.sh bound a copy of the tethering module's
+# libnetd_updatable.so with its 5.15 rule read as 5.10, yet netd still aborted on that rule, from a library with
+# another BuildId than the one patched. netd is started by One UI's init (pid 1): what it and this script see, and
+# which file netd maps, are logged here (kernels 5.10 to 5.14 only).
+case "$(uname -r)" in 5.1[0-4].*) NKC=1 ;; *) NKC=0 ;; esac
+if [ $NKC = 1 ]; then
+    for f in /apex/com.android.tethering/lib64/libnetd_updatable.so /apex/com.android.tethering@*/lib64/libnetd_updatable.so; do
+        [ -f "$f" ] || continue
+        echo "[Pivoted Root] netd kernel check: here $f $($BB stat -L -c '%d:%i %s' "$f" 2>/dev/null) md5 $($BB md5sum "$f" 2>/dev/null | cut -c1-12); init $($BB stat -L -c '%d:%i %s' "/proc/1/root$f" 2>/dev/null) md5 $($BB md5sum "/proc/1/root$f" 2>/dev/null | cut -c1-12)"
+    done
+    echo "[Pivoted Root] netd kernel check: init's root $($BB readlink /proc/1/root), namespaces here $($BB readlink /proc/self/ns/mnt) init $($BB readlink /proc/1/ns/mnt)"
+    ( k=0; seen=""
+      while [ $k -lt 300 ]; do
+          for np in $(pidof netd); do
+              m=$($BB grep -m 1 netd_updatable /proc/$np/maps 2>/dev/null)
+              [ -n "$m" ] || continue
+              case " $seen " in *" $np "*) continue ;; esac
+              seen="$seen $np"
+              echo "[Pivoted Root] netd kernel check: netd $np maps: $m; ns $($BB readlink /proc/$np/ns/mnt)"
+          done
+          [ $(echo $seen | wc -w) -ge 2 ] && break
+          k=$((k + 1)); sleep 0.05
+      done ) &
+fi
 setprop ctl.restart netd
 n=0
 while [ $n -lt 50 ]; do
@@ -3030,6 +3123,25 @@ if [ -e /system/framework/vivo-services.jar ] && [ "${ONEOS_GUEST_VIVO_BLUR:-1}"
         echo \"\$(date +%T) realtime_blur_state: the guest's settings service did not answer in 10 minutes\"
     " </dev/null >> /data/vivo_blur.log 2>&1 &
     echo "[Pivoted Root] vivo glass: realtime_blur_state=1 if unset, once the guest's settings provider answers (/data/vivo_blur.log)"
+fi
+# Unofficial (Tab S8 fork, 2026-12-26): Always On Display off on a Galaxy Tab with an LCD (owner: AOD only on OLED), set
+# by guest_prepare.sh (data/oneos_tab_aod_off) in place of the OneOSTabNoAod overlay, which broke the landscape lock
+# screen's layout. At every start, once the guest's settings service answers: system setting aod_mode 0.
+if [ -f /data/oneos_tab_aod_off ] && [ ! -L /data/oneos_tab_aod_off ]; then
+    $BB sh -c "
+        i=0
+        while [ \$i -lt 600 ]; do
+            cur=\$(timeout 5 settings get system aod_mode 2>/dev/null)
+            case \"\$cur\" in
+                0) echo \"\$(date +%T) LCD tablet: Always On Display off already\"; exit 0 ;;
+                null|1|[0-9]*) timeout 5 settings put system aod_mode 0 2>/dev/null
+                      echo \"\$(date +%T) LCD tablet: Always On Display \$cur -> \$(timeout 5 settings get system aod_mode 2>/dev/null)\"; exit 0 ;;
+            esac
+            i=\$((i + 1)); sleep 1
+        done
+        echo \"\$(date +%T) LCD tablet: the guest's settings service did not answer in 10 minutes\"
+    " </dev/null >> /data/oneos_tab_aod.log 2>&1 &
+    echo "[Pivoted Root] LCD tablet: Always On Display off once the guest's settings provider answers (/data/oneos_tab_aod.log)"
 fi
 # vivo's transition animation server (vivonrtservice, "vivo_nrt_service"): vivo's
 # launcher runs its app open and close animations in it (com.bbk.launcher2's
