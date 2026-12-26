@@ -24,10 +24,16 @@
 > the OneOS project; please report problems with this fork here, not upstream. The warning further
 > down applies in full.
 
+> [!NOTE]
+> **Final release: [v0.5.79-tab-s8.7](https://github.com/d00msday64/OneOS/releases/tag/v0.5.79-tab-s8.7)**
+> (OneOS 0.5.79, One UI 9.5 beta 3). This fork is finished: no further updates are planned, and it won't
+> follow newer upstream versions. Don't install Samsung's December 2026 security update if you rely on
+> the temporary root: upstream reports that it breaks it.
+
 ### Supported systems
 
 Tested on the Galaxy Tab S8 Ultra 5G (both systems) and, by a user, on the base Galaxy Tab S8 5G
-(One UI 9.5). Switching back to One UI 8 works cleanly from both systems.
+(One UI 9.5). Switching back to One UI 8 works cleanly from both systems, without a restart.
 
 #### ColorOS 17 for tablets (OnePlus Pad 4 build, setup `oxygen17pad-a16`)
 
@@ -39,13 +45,16 @@ Tested on the Galaxy Tab S8 Ultra 5G (both systems) and, by a user, on the base 
 | Touch, S Pen, cameras | The camera cutout covers the top of the pill |
 | Back key, glow effects, OPPO app features | |
 
-#### One UI 9.5 (Galaxy S26 Ultra build, setup `oneui95-a16`)
+#### One UI 9.5 (Galaxy S26 Ultra build beta 3, setup `oneui95-a16`)
 
 | Works | Doesn't work / known issues |
 |---|---|
-| Wi-Fi, Bluetooth, sound, GPS, charging | In-display fingerprint (Tab S8+/Ultra): unlocks on the Ultra, but the screen light can still flicker a little (see below) |
+| Wi-Fi, Bluetooth with sound, GPS, charging | In-display fingerprint (Tab S8+/Ultra): unlocks on the Ultra, but the screen light can still flicker a little (see below) |
 | 5G mobile data and calls | Air command: no settings page (the pop-up menu works) |
+| Fingerprint: its own list, One UI 8's fingers are kept | "Hey Google" voice detection is off (use the side key for Gemini) |
+| Gemini on a long press of the side key | The boot animation draws in portrait |
 | S Pen and hover, keyboard cover, S Pen Bluetooth (Air actions) | |
+| Instagram Reels, YouTube | |
 | Split screen with 3 apps | |
 | Cameras, front and back (the tablet's own Samsung Camera) | |
 | 60 Hz and 120 Hz (Motion smoothness) | |
@@ -54,18 +63,22 @@ Tested on the Galaxy Tab S8 Ultra 5G (both systems) and, by a user, on the base 
 | DeX on the tablet's own screen, wireless DeX | |
 | Play Store, downloads, Google sign-in | |
 
-**Base Tab S8 (SM-X706, One UI 9.5), from a user's report and logs (tab-s8.4).** It has an LCD and no camera
+**Base Tab S8 (SM-X706, One UI 9.5), from a user's reports and logs.** It has an LCD and no camera
 cutout, unlike the Galaxy S26 Ultra this system was built for:
 
 | Reported | Status |
 |---|---|
 | Starts, side-key fingerprint, S Pen | Works |
-| Screen goes black at the lowest brightness | Changed in tab-s8.5, awaiting the tester: an LCD brightness floor |
-| Apps, keyboard and DeX taskbar leave room for a camera hole | Changed in tab-s8.5, awaiting the tester: no cutout when One UI 8 has none |
-| Always On Display missing or off centre | Changed in tab-s8.5, awaiting the tester: AOD is off, it is for OLED tablets only (Tab S8+ and Ultra) |
-| Speaker tuning of the S26 Ultra rejected by the tablet | Changed in tab-s8.5: One UI 8's own speaker tuning (all Tab S8 models); sounds normal on the Tab S8 Ultra |
-| Wallpaper settings page closes itself | Changed in tab-s8.5, works on the Tab S8 Ultra (all Tab S8 models): the subject cut-out crashed without a model only the S26 Ultra has, and is skipped |
+| Screen goes black at the lowest brightness | Fixed in tab-s8.5 (LCD brightness floor) |
+| Wallpaper settings page closes itself | Fixed in tab-s8.5 (all Tab S8 models) |
+| Apps, keyboard and DeX taskbar leave room for a camera hole | Changed in tab-s8.5: no cutout when One UI 8 has none |
+| Always On Display missing or off centre | AOD is off, it is for OLED tablets only (Tab S8+ and Ultra) |
+| Lock screen clock and widgets small in a corner in landscape | Changed in tab-s8.7, not confirmed: AOD is now turned off by its setting instead of a system overlay, which caused this |
+| No media sound in apps (system sounds fine) | Changed in tab-s8.6, not confirmed: the image's own SoundBooster is kept on this model |
 | Small dock icons, higher battery use | Open |
+
+The lock screen clock's size can be changed in the lock screen editor (touch and hold the lock screen,
+then tap the clock).
 
 **The in-display fingerprint in One UI 9.5 (Tab S8+ and Ultra):** these tablets have an optical sensor that
 needs the screen to light the spot under your finger. On One UI 8, SurfaceFlinger flags the fingerprint
@@ -80,6 +93,11 @@ the lock screen or in AOD. Works on the Tab S8 Ultra 5G; not tested on the other
 
 The base Tab S8 (SM-X700/X706) has its sensor in the power button instead, which needs no light, so its
 fingerprint works in One UI 9.5: a tester enrolled one on a Tab S8 5G (SM-X706B).
+
+Since tab-s8.7 (upstream 0.5.79), One UI 9.5 keeps its own fingerprints, apart from One UI 8's (group 90 on
+Samsung's fingerprint HAL). Before, both systems shared one list: each one's start-up cleanup deleted the
+other's fingers, and adding a finger in One UI 9.5 failed with "Fingerprint sensor isn't responding". Add
+your fingers once in One UI 9.5 after updating.
 
 Battery on the Tab S8 Ultra 5G: about 15 %/h watching 4K YouTube, 6.6 %/h with AOD on, 1-2 %/h with the screen off.
 Samsung's software update is turned off inside One UI 9.5, because it offered the tablet's real One UI 8
@@ -124,10 +142,19 @@ model that isn't listed yet, the cameras in One UI 9.5 likely won't work.
   keys and fingerprint brightness tables, the in-display fingerprint sensor registered as optical and lit
   by OneOS, upside-down rotation, and
   the tablet's own Air command with its Bluetooth permissions (the S Pen connects).
-- **One UI 9.5 sound:** One UI 8's SoundBooster libraries are used, because the S26 Ultra's reject this
-  tablet's speaker tuning file, and OneOS no longer adds a second Dolby chain.
+- **One UI 9.5 sound:** One UI 8's SoundBooster libraries are used on the Tab S8+ and Ultra, because the
+  S26 Ultra's reject their speaker tuning file (the base Tab S8 keeps the image's), and OneOS no longer
+  adds a second Dolby chain.
+- **Return to One UI 8:** apps that Samsung's framework had frozen (a cgroup v1 freezer) are let go before
+  they are killed; before, they kept the system's files in use and the tablet restarted, losing root.
+- **One UI 9.5 Bluetooth:** upstream's Bluetooth audio bridge is skipped for One UI systems, which use
+  Samsung's own audio service (Bluetooth crashed until it turned off).
+- **Gemini on the side key:** the Google app keeps the assistant role on the Tab S8 family, while "Hey
+  Google" stays off (hotword permission denied, enrolment apps and Bixby wake-up disabled; everything goes
+  off as on other phones if the audio DSP still fails). `ONEOS_GUEST_ASSIST_KEEP=0` turns it off.
 - **Updates:** the app no longer installs upstream's updates (they would replace this fork and drop its
-  tablet fixes). It checks this fork's releases instead and links to a newer one.
+  tablet fixes). It checks this fork's releases instead and links to a newer one. Upstream's "OneOS
+  Fixes" (script updates without a new APK) are off for the same reason.
 - **ColorOS 17 Pad:** brightness bridge, adaptive refresh, app-feature import, tablet launcher layout,
   two-pane Settings.
 
